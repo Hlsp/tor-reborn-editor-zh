@@ -20,6 +20,57 @@ A free, unofficial Windows editor for Tactics Ogre: Reborn. Edit battles, maps, 
 
 > 运行时模组（Rush Mode、技能/槽位扩展等）与可执行版本绑定；游戏若更新，可能需要对应更新的加载器（loader）。Apply 预览会标出当前可执行文件不支持的选项。
 
+## 安装与运行教程
+
+### 1. 解压到游戏目录
+
+1. Steam 库中右键《皇家骑士团：重生》→ **管理 → 浏览本地文件**，打开游戏安装目录（能看到 `Tactics Ogre Reborn.exe` 和 `Data` 文件夹）。
+2. 把压缩包解压出的整个 `editor` 文件夹放到该目录，与 `Tactics Ogre Reborn.exe`、`Data` 同级：
+
+```
+...\Tactics Ogre Reborn\
+├─ Tactics Ogre Reborn.exe
+├─ Data\
+└─ editor\
+   ├─ serve.py
+   ├─ Start Editor.bat
+   ├─ web\
+   ├─ backend\
+   └─ tools\
+```
+
+### 2. 启动编辑器
+
+1. 进入 `editor` 文件夹，双击 **Start Editor.bat**。
+2. 黑色控制台窗口保持不要关闭；浏览器会自动打开 `http://127.0.0.1:8642/`（端口被占用时顺延，以控制台打印的地址为准）。
+3. 首次打开先核对页面上的 **Game Data** 路径是否指向本机游戏的 `Data` 目录。
+
+若编辑器不在游戏目录，可在 `editor` 文件夹内用命令行指定游戏数据路径：
+
+```powershell
+python serve.py --data "D:\SteamLibrary\steamapps\common\Tactics Ogre Reborn\Data"
+```
+
+只想只读预览、不改动游戏：
+
+```powershell
+python serve.py --readonly
+```
+
+### 3. 基本使用流程
+
+1. **Files → New project…**（或 Load project…）新建/载入项目，改动都保存在项目里。
+2. 在战斗、地图、剧情、职业装备、法术技能、美术等页面编辑，改完点 **Save**。
+3. 关闭游戏 → **Files → Apply project to the game…**，核对目标路径和改动清单后确认，等待 Apply 完成。
+4. 重新启动游戏，改动在下次启动后生效。
+5. 还原原始文件：**Files → Restore originals…**（首次修改前编辑器会自动备份）。
+
+### 4. 注意事项
+
+- 改动先落在项目里，不要直接改游戏目录下的原始文件；
+- 加了新物品/职业/技能后，存档请另存手动档位；移除 MOD 后旧存档可能无法正常读取；
+- 更详细的中文说明见压缩包内的 `使用说明.txt`。
+
 ## 界面预览
 
 **战斗与单位编辑**：查看出场单位、部署位置、职业与属性，可在 3D 地图上直接拖动调整。
