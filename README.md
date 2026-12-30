@@ -4,6 +4,10 @@
 
 A free, unofficial Windows editor for Tactics Ogre: Reborn. Edit battles, maps, cutscenes, game data, AI and art, and use Integrated Mods to configure gameplay changes per project.
 
+> **Fork / 二开说明**：本仓库基于上游开源项目 [ztousignant88/tor-reborn-editor](https://github.com/ztousignant88/tor-reborn-editor) 二次开发，由 **Hlsp** 进行中文汉化与前端界面重构。原作者版权与 `LICENSE` 保持不变，本二开版本同样以 **GPL-3.0** 协议发布。上游及第三方组件署名见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+> 本仓库改动：AI 辅助中文汉化、前端界面重构。游戏本体素材版权归 Square Enix 所有，本仓库不包含任何游戏本体数据。
+
 ## Install and start
 
 1. Install Python 3.10 or newer and enable **Add python.exe to PATH** in the installer. Use a current desktop browser with WebGL 2 and BC7 texture support for 3D and texture previews. The editor uses Python's standard library, including when it builds Special Class Change artwork and the AI Plus buttons.
