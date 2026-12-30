@@ -8,6 +8,36 @@ A free, unofficial Windows editor for Tactics Ogre: Reborn. Edit battles, maps, 
 
 > 本仓库改动：AI 辅助中文汉化、前端界面重构。游戏本体素材版权归 Square Enix 所有，本仓库不包含任何游戏本体数据。
 
+## 版本与运行环境
+
+| 项目 | 要求 |
+| --- | --- |
+| 游戏 | Steam 版《皇家骑士团：重生》(Tactics Ogre: Reborn)，**仅适配 1.0.8.0**；Switch、其他平台或游戏更新后的版本不保证兼容 |
+| 操作系统 | Windows（64 位）；编辑器在本机本地运行，需能访问本机游戏安装目录 |
+| 运行环境 | Python 3.10 或更新版本，安装时勾选 *Add python.exe to PATH*；仅使用 Python 标准库，无需额外 pip 安装 |
+| 浏览器 | 较新的桌面浏览器，需支持 WebGL 2 与 BC7 贴图（用于 3D 地图和贴图预览） |
+| 硬件 | 能正常运行游戏的电脑即可；编辑器为本地 Web 界面，3D 预览对显卡要求不高 |
+
+> 运行时模组（Rush Mode、技能/槽位扩展等）与可执行版本绑定；游戏若更新，可能需要对应更新的加载器（loader）。Apply 预览会标出当前可执行文件不支持的选项。
+
+## 界面预览
+
+**战斗与单位编辑**：查看出场单位、部署位置、职业与属性，可在 3D 地图上直接拖动调整。
+
+![战斗与单位编辑](docs/screenshots/battle-editor.png)
+
+**图像导入/导出**：查看、导出角色精灵与肖像，导入改图，新建角色、职业、技能、道具与图标。
+
+![图像导入导出](docs/screenshots/art-importer.png)
+
+**过场动画编辑**：编排剧情片段、对话台词、出场角色与战后事件。
+
+![过场动画编辑](docs/screenshots/cutscene-editor.png)
+
+**地图编辑**：编辑地块高度、地形、外观与物件，调整战场布局。
+
+![地图编辑](docs/screenshots/map-editor.png)
+
 ## Install and start
 
 1. Install Python 3.10 or newer and enable **Add python.exe to PATH** in the installer. Use a current desktop browser with WebGL 2 and BC7 texture support for 3D and texture previews. The editor uses Python's standard library, including when it builds Special Class Change artwork and the AI Plus buttons.
