@@ -19,18 +19,18 @@ export class MapBrush {
     if(!kinds.some(([k])=>k===this.kind))this.kind=kinds[0]?.[0]??null;
     const ro=this.ed.ctx.readOnly(),h=this.history();
     box.innerHTML=`<div class="mp-brush">
-      <h2>Terrain brush</h2>
-      <p class="hint">Paint ground from this map. The planner updates nearby edges and chooses stable variations. Buildings, stairs, copied art and occupied object tiles are protected.</p>
-      <label class="field"><span class="field-label">Terrain</span><select id="mp-brush-kind">${kinds.map(([k,list])=>`<option value="${k}" ${k===this.kind?'selected':''}>${esc(this.ed.kindName(k))} · ${new Set(list.map(s=>s.key)).size} looks</option>`).join('')}</select></label>
-      <label class="field" title="When this map has no edge piece for a border you paint, a piece with exactly that border is copied from the chosen map into this map's texture atlas."><span class="field-label">Borrow missing edges from</span><select id="mp-brush-donor"><option value="">Nothing: this map's pieces only</option>${donors}</select></label>
-      <label class="field"><span class="field-label">Brush size</span><select id="mp-brush-size">${[1,3,5].map(n=>`<option value="${n}" ${n===this.size?'selected':''}>${n} × ${n} tiles</option>`).join('')}</select></label>
-      <label class="check"><input id="mp-brush-set-height" type="checkbox" ${this.height!==null?'checked':''}> Set height while painting</label>
-      <label class="field"><span class="field-label">Height (game shows +1)</span><input id="mp-brush-height" type="number" min="0" max="60" value="${this.height??0}" ${this.height===null?'disabled':''}></label>
-      <div class="mp-tools"><button id="mp-brush-enable" class="${this.enabled?'on':''}" ${ro||!kinds.length?'disabled':''}>${this.enabled?'Paint on':'Turn on Paint'}</button><button id="mp-brush-selection" ${ro||!kinds.length||!this.ed.selected.size?'disabled':''}>Paint selected</button></div>
-      <div class="mp-tools"><button id="mp-brush-undo" ${ro||!h.done.length?'disabled':''}>Undo stroke</button><button id="mp-brush-redo" ${ro||!h.undone.length?'disabled':''}>Redo stroke</button><button id="mp-brush-variation">New variation</button></div>
-      <p class="hint">With Paint on: left-drag paints; Shift-drag or right-drag pans. Turn Paint off to select or orbit. A stroke can be undone here.</p>
+      <h2>地形画笔</h2>
+      <p class="hint">从当前地图绘制地面。规划器会自动更新附近边缘并选择稳定变体；建筑、楼梯、已复制美术和带物件的地块默认受保护。</p>
+      <label class="field"><span class="field-label">地形</span><select id="mp-brush-kind">${kinds.map(([k,list])=>`<option value="${k}" ${k===this.kind?'selected':''}>${esc(this.ed.kindName(k))} · ${new Set(list.map(s=>s.key)).size} 种外观</option>`).join('')}</select></label>
+      <label class="field" title="当前地图缺少所绘制边缘的图块时，会从选定地图把匹配边缘的图块复制到当前地图的纹理图集。"><span class="field-label">缺少边缘时借用</span><select id="mp-brush-donor"><option value="">不借用：只用当前地图图块</option>${donors}</select></label>
+      <label class="field"><span class="field-label">画笔大小</span><select id="mp-brush-size">${[1,3,5].map(n=>`<option value="${n}" ${n===this.size?'selected':''}>${n} × ${n} 格</option>`).join('')}</select></label>
+      <label class="check"><input id="mp-brush-set-height" type="checkbox" ${this.height!==null?'checked':''}> 绘制时同时设置高度</label>
+      <label class="field"><span class="field-label">高度（游戏内显示 +1）</span><input id="mp-brush-height" type="number" min="0" max="60" value="${this.height??0}" ${this.height===null?'disabled':''}></label>
+      <div class="mp-tools"><button id="mp-brush-enable" class="${this.enabled?'on':''}" ${ro||!kinds.length?'disabled':''}>${this.enabled?'画笔开启':'开启画笔'}</button><button id="mp-brush-selection" ${ro||!kinds.length||!this.ed.selected.size?'disabled':''}>绘制到选中地块</button></div>
+      <div class="mp-tools"><button id="mp-brush-undo" ${ro||!h.done.length?'disabled':''}>撤销笔画</button><button id="mp-brush-redo" ${ro||!h.undone.length?'disabled':''}>重做笔画</button><button id="mp-brush-variation">更换随机变体</button></div>
+      <p class="hint">画笔开启时：左键拖动绘制，Shift 拖动或右键拖动平移；关闭画笔后可选择地块或旋转视角。一次笔画可在此撤销。</p>
       <p class="hint" id="mp-brush-note">${esc(this.note)}</p>
-      <p class="hint">Edge choices are learned from this map's original pieces. Unmatched borders are reported as approximate. Water is one terrain choice; its animation frames stay grouped.</p>
+      <p class="hint">边缘样式会从当前地图的原始图块中学习；无法匹配的边界会提示为近似结果。水面按一种地形选择，并保留分组的动画帧。</p>
     </div>`;
     const $=s=>box.querySelector(s);
     $('#mp-brush-kind').onchange=e=>this.kind=Number(e.target.value);

@@ -398,6 +398,13 @@ export class CutsceneEditor {
     return bytes ? decodeForEdit(bytes) : { text: '(missing)', info: {} };
   }
 
+  fitLineTextarea(ta) {
+    if (!ta || !ta.isConnected) return;
+    ta.style.height = 'auto';
+    if (!ta.clientWidth) return;
+    ta.style.height = `${Math.max(68, ta.scrollHeight + 4)}px`;
+  }
+
   /** Put a line's text in a box. A line missing in this language shows empty with a hint: typing adds it again (restoreLine). */
   fillLine(ta, key) {
     const { text, info } = this.lineText(key);
@@ -673,9 +680,9 @@ export class CutsceneEditor {
     const { maxX, maxY } = this.bbox();
     const fits = this.ctx.catalog.maps.filter((m) => m.width > maxX && m.depth > maxY);
     const game = this.fromGame;
-    maps.innerHTML = (game ? `<option value="">The game's map: ${esc(game.id)} ${this.ctx.catalog.placeLabel(game.id) ? ` (${esc(this.ctx.catalog.placeLabel(game.id))})` : ''}</option>` : `<option value="">${chosen ? 'No map (flat grid)' : '— choose the map for this cutscene —'}</option>`)
-      + `<optgroup label="Maps the cast fits on">${fits.map((m) => `<option value="${m.id}">${esc(this.ctx.catalog.mapLabel(m))}</option>`).join('')}</optgroup>`
-      + `<optgroup label="All maps">${this.ctx.catalog.maps.map((m) => `<option value="${m.id}">${esc(this.ctx.catalog.mapLabel(m))}</option>`).join('')}</optgroup>`;
+    maps.innerHTML = (game ? `<option value="">游戏地图：${esc(game.id)}${this.ctx.catalog.placeLabel(game.id) ? `（${esc(this.ctx.catalog.placeLabel(game.id))}）` : ''}</option>` : `<option value="">${chosen ? '无地图（平面网格）' : '— 选择此过场使用的地图 —'}</option>`)
+      + `<optgroup label="角色可适配的地图">${fits.map((m) => `<option value="${m.id}">${esc(this.ctx.catalog.mapLabel(m))}</option>`).join('')}</optgroup>`
+      + `<optgroup label="全部地图">${this.ctx.catalog.maps.map((m) => `<option value="${m.id}">${esc(this.ctx.catalog.mapLabel(m))}</option>`).join('')}</optgroup>`;
     maps.value = chosen || '';
     const cast = [...new Set(this.scene.cast.map((c) => this.characterName(c.character)).filter(Boolean))];
     const battle = this.battlePreview?.doc;
@@ -731,20 +738,24 @@ export class CutsceneEditor {
         const had = this.hadVoice(key);
         card.innerHTML = `
           <div class="line-head">
-            <button class="line-jump" title="Show this moment">▶</button>
+            <button class="line-jump" title="跳转到这一句">▶</button>
             <b>${esc(this.lineSpeaker(s))}</b>
             <span class="muted">${esc(key.replace(/^SCENARIO_/, '').replace(/_TEXT$/, ''))}</span>
-            ${had ? `<label class="voice" title="Play the recorded voice for this line (English and Japanese)"><input type="checkbox" ${this.isVoiced(key) ? 'checked' : ''}> Voice</label>`
-              : this.muted.has(cueForKey(key)) ? '<span class="muted voice" title="Muted by the editor and saved. Restore originals brings the voice back.">voice muted</span>'
-                : '<span class="muted voice">no voice</span>'}
+            ${had ? `<label class="voice" title="播放这一句的录制语音（英语与日语）"><input type="checkbox" ${this.isVoiced(key) ? 'checked' : ''}> 语音</label>`
+              : this.muted.has(cueForKey(key)) ? '<span class="muted voice" title="语音已由编辑器静音并保存；恢复原始文件可重新启用。">语音已静音</span>'
+                : '<span class="muted voice">无语音</span>'}
           </div>
-          <textarea rows="${Math.min(6, 1 + Math.ceil(text.length / 48))}" spellcheck="true"></textarea>`;
+          <textarea rows="2" spellcheck="true"></textarea>`;
         const ta = card.querySelector('textarea');
         this.fillLine(ta, key);
-        ta.addEventListener('change', () => this.editLine(key, ta.value, info, card));
+        const grow = () => this.fitLineTextarea(ta);
+        ta.addEventListener('input', grow);
+        ta.addEventListener('change', () => { this.editLine(key, ta.value, info, card); grow(); });
         card.querySelector('.line-jump').onclick = async () => { const scene = this.scene; this.stop(); if (pi !== this.scriptIndex) await this.selectScript(pi); if (scene === this.scene) this.stepTo(i); };
         card.querySelector('.voice input')?.addEventListener('change', (e) => { this.setVoiced(key, e.target.checked); this.render(); });
         list.append(card);
+        grow();
+        requestAnimationFrame(() => { if (card.isConnected) grow(); });
       }
     }
     this.renderBattleDialogue(list);

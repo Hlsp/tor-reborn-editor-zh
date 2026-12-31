@@ -58,7 +58,7 @@ export class CraftingEditor {
 
   renderList(list, selected, filter, onSelect) {
     const entries = this.entries(filter);
-    list.innerHTML = `<label class="toggle crafting-all"><input type="checkbox" ${this.everything ? 'checked' : ''}> All items and equipment (to add a recipe)</label>`;
+    list.innerHTML = `<label class="toggle crafting-all"><input type="checkbox" ${this.everything ? 'checked' : ''}> 显示全部道具与装备（用于新增配方）</label>`;
     list.querySelector('input').onchange = (e) => {
       this.everything = e.target.checked;
       const current = this.ed.selected;
@@ -95,7 +95,7 @@ export class CraftingEditor {
     const kind = id >= ITEM_BASE ? 'commodity' : 'armament';
     const i = kind === 'commodity' ? id - ITEM_BASE : id;
     if (i <= 0 || i >= this.ed.tables[kind].count) {
-      detail.innerHTML = '<p class="muted">Select a recipe, or tick “All items and equipment” to add one.</p>';
+      detail.innerHTML = '<div class="data-head"><div><h1>合成配方</h1><p class="muted">从左侧选择要编辑配方的道具或装备。</p></div></div><div class="auto-panel"><p class="hint">勾选左侧“显示全部道具与装备”可为尚无配方的条目新增合成配方。</p></div>';
       return;
     }
     const e = { kind, i, name: this.ed.name(kind, i) };
@@ -105,14 +105,19 @@ export class CraftingEditor {
     detail.innerHTML = `
       <div class="data-head"><div class="data-pics"></div><div>
         <h1>${esc(e.name)}</h1>
-        <div class="meta">${r.title} #${e.i}${this.craftable(e.kind, e.i) ? '' : ' · not craftable'}</div>
-        <p class="hint">Crafted with the recipe book below and up to four ingredients (pick “Nothing” for an empty slot). With no book and no ingredients the entry can't be crafted. The same fields are under “Acquisition” in the ${e.kind === 'armament' ? 'Equipment' : 'Items'} tab.</p>
+        <div class="meta">${e.kind === 'armament' ? '装备' : '道具'} #${e.i}${this.craftable(e.kind, e.i) ? '' : ' · 当前不可合成'}</div>
+        <p class="hint">通过下方配方书与最多四种材料合成；空栏位请选择“无”。配方书和材料都为空时，该条目无法通过此配方合成。相同字段也位于“${e.kind === 'armament' ? '装备' : '道具'}”分类的“获取方式”中。</p>
       </div></div>
-      <div class="field-grid crafting-fields">
-        <label class="field" data-off="${r.book}"><span class="field-label">${esc(uiText('Recipe book'))}</span></label>
-        ${r.parts.map((off, k) => `<label class="field" data-off="${off}"><span class="field-label">${esc(uiText('Ingredient {number}', { number: k + 1 }))}</span></label>`).join('')}
-      </div>
-      <div class="data-actions"><button class="ghost craft-clear" ${readOnly || !this.craftable(kind, i) ? 'disabled' : ''}>${esc(uiText('Not craftable'))}</button><button class="ghost craft-revert" ${readOnly || original === null || !this.changed(kind, i) ? 'disabled' : ''}>${esc(uiText('Revert recipe'))}</button></div>`;
+      <div class="auto-panel">
+        <section class="panel-card">
+          <h2>配方与材料</h2>
+          <div class="field-grid crafting-fields">
+            <label class="field" data-off="${r.book}"><span class="field-label">配方书</span></label>
+            ${r.parts.map((off, k) => `<label class="field" data-off="${off}"><span class="field-label">材料 ${k + 1}</span></label>`).join('')}
+          </div>
+        </section>
+        <div class="data-actions"><button class="ghost craft-clear" ${readOnly || !this.craftable(kind, i) ? 'disabled' : ''}>设为不可合成</button><button class="ghost craft-revert" ${readOnly || original === null || !this.changed(kind, i) ? 'disabled' : ''}>还原配方</button></div>
+      </div>`;
     const picture = detail.querySelector('.data-pics');
     this.ed.picture(kind, i, true).then((art) => {
       if (art && picture.isConnected) picture.append(art);
@@ -127,8 +132,8 @@ export class CraftingEditor {
     for (const field of detail.querySelectorAll('[data-off]')) {
       const off = Number(field.dataset.off), books = off === r.book;
       const help = books
-        ? 'Chooses the recipe book needed to craft this entry. Ingredients are configured separately. With no book and no ingredients the entry is not craftable.'
-        : 'Chooses one ingredient required by this recipe. Nothing leaves this slot empty. This selects an ingredient ID, not a quantity.';
+        ? '选择合成该条目所需的配方书。材料在下方单独配置；配方书与材料都为空时无法合成。'
+        : '选择该配方所需的一种材料。选择“无”表示此栏位为空；此处选择的是材料编号，不是数量。';
       const picker = createPicker({ options: books ? recipeBooks : ingredients, value: this.get(e.kind, e.i, off),
         allowRaw: false, emptyLabel: uiText('Nothing'), onChange: (value) => {
         if (!write(off, Number(value))) return;
@@ -142,8 +147,8 @@ export class CraftingEditor {
     detail.querySelector('.craft-clear').onclick = () => {
       if ([r.book, ...r.parts].every((off) => write(off, 0))) onChange();
     };
-    attachHelp(detail.querySelector('.craft-clear'), 'Clears the book and all four ingredients, making this entry not craftable through this recipe. The item itself is not deleted.');
-    attachHelp(detail.querySelector('.craft-revert'), 'Restores this entry’s recipe book and ingredients to the loaded baseline. Other item settings are unchanged.');
+    attachHelp(detail.querySelector('.craft-clear'), '清空配方书和全部四种材料，使该条目无法通过此配方合成；道具或装备本身不会被删除。');
+    attachHelp(detail.querySelector('.craft-revert'), '把该条目的配方书与材料还原为载入时的基准值；其他道具设置不受影响。');
     detail.querySelector('.craft-revert').onclick = () => {
       if (original === null) return;
       if ([r.book, ...r.parts].every((off) => write(off, view(this.ed.original).getUint16(original + off, true)))) onChange();

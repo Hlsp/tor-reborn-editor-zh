@@ -80,7 +80,7 @@ export class EffectViewer{
     this.visibility=()=>{this.last=null;this.schedule();};document.addEventListener('visibilitychange',this.visibility);
     this.observer=new IntersectionObserver(entries=>{this.visible=entries.at(-1).isIntersecting;this.last=null;this.schedule();});this.observer.observe(this.root);
     this.motion=new EffectActors(this.view);this.motion.ready.then(()=>{if(!this.destroyed)this.draw();}).catch(error=>{this.actorError=error.message;});
-    this.$('.effect-equipment-mode select').onchange=()=>{const e=this.equipment;if(!e)return;if(this.$('.effect-equipment-mode select').value==='attack')this.previewEquipment(e);else if(e.effectRow)this.select(e.effect,e.effectRow,{equipment:e});else this.clear('No item use effect',e);};
+    this.$('.effect-equipment-mode select').onchange=()=>{const e=this.equipment;if(!e)return;if(this.$('.effect-equipment-mode select').value==='attack')this.previewEquipment(e);else if(e.effectRow)this.select(e.effect,e.effectRow,{equipment:e});else this.clear('无道具使用效果',e);};
   }
   attach(host){host.append(this.root);this.visible=true;this.last=null;this.schedule();}
   detach(){this.visible=false;this.token++;this.root.remove();this.schedule();}
@@ -89,8 +89,8 @@ export class EffectViewer{
     if(!row){this.clear();return;}
     this.$('[data-act="frame"]').disabled=false;this.view?.setScene(floor());
     this.effect=effect;this.row=row;const token=++this.token;this.plan=null;this.tick=0;this.last=null;
-    this.$('.effect-phase').innerHTML='<option value="all">All phases</option>';this.$('.effect-part').innerHTML='<option value="all">All layers</option>';
-    this.clearTextures();this.$('.effect-status').textContent='Loading original effect…';this.$('.effect-empty').hidden=false;this.$('.effect-empty').textContent='Loading…';
+    this.$('.effect-phase').innerHTML='<option value="all">全部阶段</option>';this.$('.effect-part').innerHTML='<option value="all">全部图层</option>';
+    this.clearTextures();this.$('.effect-status').textContent='正在加载原始特效…';this.$('.effect-empty').hidden=false;this.$('.effect-empty').textContent='正在加载…';
     this.$('.effect-texture-list').replaceChildren();this.$('.effect-issues').replaceChildren();this.$('.effect-parts').replaceChildren();this.$('.effect-source').replaceChildren();this.schedule();this.draw();
     if(!this.view){this.fail(this.setupError??new Error('WebGL2 is unavailable'));return;}
     try{
@@ -104,36 +104,36 @@ export class EffectViewer{
       motion.charge=Number(this.$('.effect-charge').value);this.motion.use(motion);
       this.bank=bank;this.plan=plan;this.duration=Math.max(plan.duration,motion.duration-motion.release+motion.charge+12);this.$('.effect-seek').max=this.duration;
       this.casterTemplate=casterTemplate;this.resetView();
-      this.$('.effect-phase').innerHTML='<option value="all">All phases</option>'+plan.phases.map(p=>`<option value="${p.id}">Phase ${p.id}</option>`).join('');
-      this.$('.effect-part').innerHTML='<option value="all">All layers</option>'+[...plan.parts.values()].map(p=>`<option value="${esc(p.key)}">${esc(p.name)} #${p.id}${p.supported?'':' (unavailable)'}</option>`).join('');
-      this.$('.effect-source').textContent=`Animation ${plan.animation} · variant ${plan.variant}${casterTemplate===139?' (Dorgalua)':''} · ${plan.bank} · sequence ${plan.meta??'unresolved'} · ${plan.results??1} preview strikes`;
-      this.$('.effect-parts').innerHTML=`<p>${plan.parts.size} layers · ${plan.emitters.length} scheduled emitters · ${plan.textures.size} textures</p>`+
-        '<ul>'+[...plan.parts.values()].map(p=>`<li>${esc(p.name)} #${p.id}${p.supported?'':' — not yet rendered'}${p.whiteFlash?' — lighting panel (off by default)':''}</li>`).join('')+'</ul>';
-      this.$('.effect-issues').innerHTML=plan.issues.size?'<ul>'+[...plan.issues].map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p>All referenced layer types in this sequence are supported.</p>';
-      this.$('.effect-empty').hidden=plan.particles.some(p=>[2,5,102,103,107,162,165,166].includes(p.e.kind)&&plan.parts.get(p.part)?.supported);this.$('.effect-empty').textContent=plan.parts.size?'No supported visual layers':'No visual effect in this entry';
+      this.$('.effect-phase').innerHTML='<option value="all">全部阶段</option>'+plan.phases.map(p=>`<option value="${p.id}">阶段 ${p.id}</option>`).join('');
+      this.$('.effect-part').innerHTML='<option value="all">全部图层</option>'+[...plan.parts.values()].map(p=>`<option value="${esc(p.key)}">${esc(p.name)} #${p.id}${p.supported?'':'（不可用）'}</option>`).join('');
+      this.$('.effect-source').textContent=`动画 ${plan.animation} · 变体 ${plan.variant}${casterTemplate===139?'（多尔加鲁亚）':''} · ${plan.bank==='common'?'通用':plan.bank} · 序列 ${plan.meta??'未解析'} · 预览攻击 ${plan.results??1} 次`;
+      this.$('.effect-parts').innerHTML=`<p>${plan.parts.size} 个图层 · ${plan.emitters.length} 个定时发射器 · ${plan.textures.size} 张纹理</p>`+
+        '<ul>'+[...plan.parts.values()].map(p=>`<li>${esc(p.name)} #${p.id}${p.supported?'':' — 尚未渲染'}${p.whiteFlash?' — 光照面板（默认关闭）':''}</li>`).join('')+'</ul>';
+      this.$('.effect-issues').innerHTML=plan.issues.size?'<ul>'+[...plan.issues].map(s=>`<li>${esc(s)}</li>`).join('')+'</ul>':'<p>此序列引用的图层类型均受支持。</p>';
+      this.$('.effect-empty').hidden=plan.particles.some(p=>[2,5,102,103,107,162,165,166].includes(p.e.kind)&&plan.parts.get(p.part)?.supported);this.$('.effect-empty').textContent=plan.parts.size?'没有受支持的视觉图层':'此条目没有可预览的视觉效果';
       if(this.$('.effect-textures').open)this.showTextures();
       this.draw();this.schedule();
     }catch(error){if(token===this.token)this.fail(error);}
   }
   selectEquipment(id,row,effect,effectRow){
     const equipment={id,row:row.slice(),effect,effectRow:effectRow?.slice()};this.equipment=equipment;
-    this.$('.effect-equipment-mode').hidden=false;const options=this.$('.effect-equipment-mode select');options.value='attack';options.options[0].textContent=row[2]===22?'Shield push':'Weapon attack';this.previewEquipment(equipment);
+    this.$('.effect-equipment-mode').hidden=false;const options=this.$('.effect-equipment-mode select');options.value='attack';options.options[0].textContent=row[2]===22?'盾牌撞击':'武器攻击';this.previewEquipment(equipment);
   }
   async previewEquipment(equipment){
     if(!this.view){this.fail(this.setupError??new Error('WebGL2 is unavailable'));return;}
     const token=++this.token;this.previewKind='equipment';this.equipment=equipment;this.plan=null;this.equipmentMotion=null;this.motion.use(null);this.clearTextures();this.tick=0;this.last=null;this.$('[data-act="frame"]').disabled=true;
-    this.$('.effect-version').hidden=true;this.$('.effect-inspect').hidden=true;this.$('.effect-phase').innerHTML='<option value="all">Attack animation</option>';this.$('.effect-part').innerHTML='<option value="all">Body &amp; equipment</option>';this.$('.effect-phase').disabled=true;this.$('.effect-part').disabled=true;
-    this.$('.effect-empty').hidden=false;this.$('.effect-empty').textContent='Loading equipment animation…';this.$('.effect-status').textContent='Loading equipment animation…';this.draw();this.schedule();
+    this.$('.effect-version').hidden=true;this.$('.effect-inspect').hidden=true;this.$('.effect-phase').innerHTML='<option value="all">攻击动画</option>';this.$('.effect-part').innerHTML='<option value="all">身体与装备</option>';this.$('.effect-phase').disabled=true;this.$('.effect-part').disabled=true;
+    this.$('.effect-empty').hidden=false;this.$('.effect-empty').textContent='正在加载装备动画…';this.$('.effect-status').textContent='正在加载装备动画…';this.draw();this.schedule();
     try{const motion=await this.motion.equipment(equipment.id,equipment.row);if(token!==this.token)return;this.equipmentMotion=motion;this.motion.use(motion);this.view.setScene(floor(this.motion.positions()));this.actorError=null;this.duration=motion.duration;this.$('.effect-seek').max=this.duration;this.$('.effect-empty').hidden=true;this.resetView();this.draw();this.schedule();}
     catch(error){if(token===this.token)this.fail(error);}
   }
-  clear(message='No item use effect',equipment=null){
+  clear(message='无道具使用效果',equipment=null){
     this.previewKind=null;this.equipment=equipment;this.equipmentMotion=null;this.motion?.use(null);this.$('.effect-equipment-mode').hidden=!equipment;this.$('.effect-inspect').hidden=false;
     this.token++;this.plan=null;this.effect=null;this.row=null;this.tick=0;this.duration=120;this.clearTextures();this.view?.setScene(floor());this.$('[data-act="frame"]').disabled=true;
     this.$('.effect-version').hidden=true;
     this.$('.effect-status').textContent=message;this.$('.effect-empty').textContent=message;this.$('.effect-empty').hidden=false;
     this.$('.effect-source').textContent='';this.$('.effect-parts').replaceChildren();this.$('.effect-issues').replaceChildren();this.$('.effect-texture-list').replaceChildren();
-    this.$('.effect-phase').innerHTML='<option value="all">All phases</option>';this.$('.effect-part').innerHTML='<option value="all">All layers</option>';
+    this.$('.effect-phase').innerHTML='<option value="all">全部阶段</option>';this.$('.effect-part').innerHTML='<option value="all">全部图层</option>';
     this.draw();this.schedule();
   }
   clearTextures(){if(this.view)for(const t of this.textures.values())this.view.gl.deleteTexture(t);this.textures.clear();}
@@ -158,7 +158,7 @@ export class EffectViewer{
     const rect=this.$('canvas').getBoundingClientRect(),fit=effectFrame(packets,{right,up,forward,aspect:rect.width/Math.max(1,rect.height)});
     if(fit){this.view.target=fit.target;this.view.radius=fit.radius;this.view.zoom=1;this.view.unitsPerPx=null;}
   }
-  fail(error){this.$('.effect-status').textContent=`Cannot preview: ${error.message}`;this.$('.effect-empty').textContent='Effect unavailable';this.$('.effect-empty').hidden=false;this.playing=false;this.schedule();}
+  fail(error){this.$('.effect-status').textContent=`无法预览：${error.message}`;this.$('.effect-empty').textContent='特效不可用';this.$('.effect-empty').hidden=false;this.playing=false;this.schedule();}
   showTextures(){
     const box=this.$('.effect-texture-list');box.replaceChildren();
     for(const t of this.plan?.textures.values()??[]){
@@ -167,18 +167,18 @@ export class EffectViewer{
       catch(error){figure.textContent=error.message;}
       const label=document.createElement('figcaption');label.textContent=t.key;figure.append(label);box.append(figure);
     }
-    if(!box.children.length)box.textContent='This sequence has no decoded texture references.';
+    if(!box.children.length)box.textContent='此序列没有已解码的纹理引用。';
   }
   draw(){
     if(!this.view||this.destroyed)return;
     const duration=this.duration??120;this.$('.effect-seek').value=Math.floor(this.tick);this.$('.effect-time').textContent=`${Math.floor(this.tick)} / ${duration}`;
     const {caster,target}=this.motion?.positions()??{caster:[2.5,0,2.5],target:[4.5,0,4.5]};
     const casterLeft=(caster[0]-target[0])*Math.cos(this.view.yaw)-(caster[2]-target[2])*Math.sin(this.view.yaw)<0,labels=this.$('.effect-anchors').children;
-    const first=this.equipmentMotion?'Target':'Caster',second=this.equipmentMotion?'Attacker':'Target';labels[0].textContent=casterLeft?first:second;labels[1].textContent=casterLeft?second:first;
-    this.$('[data-act="play"]').textContent=this.playing?'Pause':'Play';this.$('[data-act="play"]').setAttribute('aria-label',this.playing?'Pause effect':'Play effect');
+    const first=this.equipmentMotion?'目标':'施法者',second=this.equipmentMotion?'攻击者':'目标';labels[0].textContent=casterLeft?first:second;labels[1].textContent=casterLeft?second:first;
+    this.$('[data-act="play"]').textContent=this.playing?'暂停':'播放';this.$('[data-act="play"]').setAttribute('aria-label',this.playing?'暂停特效':'播放特效');
     let actors;try{actors=this.motion?.draw(this.tick)??[];}catch(error){this.actorError=error.message;actors=[];}
     this.root.dataset.actorAnimation=this.equipmentMotion?(this.equipmentMotion.shield?'shield':'weapon'):this.plan?'cast':'idle';
-    if(this.equipmentMotion)this.$('.effect-status').textContent=`${this.equipmentMotion.shield?'Shield push':'Weapon attack'} · ${this.equipmentMotion.label} animation${this.equipmentMotion.projectile?.tracer?' · preview tracer':''}${this.actorError?' · '+this.actorError:''}`;
+    if(this.equipmentMotion)this.$('.effect-status').textContent=`${this.equipmentMotion.shield?'盾牌撞击':'武器攻击'} · ${this.equipmentMotion.label} 动画${this.equipmentMotion.projectile?.tracer?' · 预览投射轨迹':''}${this.actorError?' · '+this.actorError:''}`;
     let particles=this.equipmentMotion?this.motion.projectiles(this.tick):[];
     if(this.plan){
       const sample=sampleSpell(this.bank,this.plan,this.tick,{phase:this.$('.effect-phase').value,part:this.$('.effect-part').value,symbol:this.$('.effect-symbol').checked,whiteFlashes:this.$('.effect-white-flashes').checked});
@@ -186,7 +186,7 @@ export class EffectViewer{
       catch(error){sample.issues.push(error.message);}
       for(const tint of sample.tints)if(actors[1])actors[1].flash=Math.min(1,tint.rgba[3]/128);
       const problems=this.plan.issues.size+sample.issues.length,selected=this.plan.parts.get(this.$('.effect-part').value);
-      this.$('.effect-status').textContent=selected?.whiteFlash&&!this.$('.effect-white-flashes').checked?'Lighting panel is off · enable it under Inspect effect':selected&&!selected.supported?`${selected.name}: not yet rendered · see Inspect effect`:`${problems?'Partial preview':'Preview'} · ${particles.length} visible pieces${problems?' · see Inspect effect':''}${sample.issues.length?' · '+sample.issues[0]:''}`;
+      this.$('.effect-status').textContent=selected?.whiteFlash&&!this.$('.effect-white-flashes').checked?'光照面板已关闭 · 请在“检查特效”中启用':selected&&!selected.supported?`${selected.name}：尚未渲染 · 请展开“检查特效”`:`${problems?'部分预览':'预览'} · 可见 ${particles.length} 个片段${problems?' · 请展开“检查特效”':''}${sample.issues.length?' · '+sample.issues[0]:''}`;
       this.root.dataset.effect=String(this.effect);this.root.dataset.frame=String(Math.floor(this.tick));this.root.dataset.particles=String(particles.length);
     }
     this.view.setBillboards([...actors.filter(Boolean),...particles]);

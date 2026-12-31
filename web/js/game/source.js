@@ -160,6 +160,20 @@ export const source = {
   async exportClassChange(project) {
     return (await check(await fetch(`/api/project/export-class-change?${q({project})}`, {headers:HEADERS}))).blob();
   },
+  /** Build a .torpack share package for a saved project (POST JSON, returns a Blob). */
+  async exportShare(payload) {
+    const res = await fetch('/api/project/share/export', {
+      method: 'POST', headers: { ...HEADERS, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    return (await check(res)).blob();
+  },
+  /** Upload a .torpack share package and create a new project without touching the game. */
+  async importShare(file) {
+    const res = await fetch('/api/project/share/import', {
+      method: 'POST', headers: { ...HEADERS, 'Content-Type': 'application/zip' }, body: file,
+    });
+    return (await check(res)).json();
+  },
   async saveMenuMods(info,settings,definitions) {
     return (await check(await fetch('/api/menu-mods',{method:'POST',headers:{...HEADERS,'Content-Type':'application/json'},body:JSON.stringify({...definitions,project:info.project??null,dataRoot:info.dataRoot,settings})}))).json();
   },

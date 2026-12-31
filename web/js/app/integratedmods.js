@@ -378,13 +378,18 @@ export class IntegratedMods {
 
   renderList(list, selected, onSelect) {
     list.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'mods-list-head';
+    head.innerHTML = `<h2>集成模组</h2><p>选择左侧模组，在右侧启用并保存到当前项目。</p>`;
+    list.append(head);
     this.mods.forEach((m, i) => {
       const b = document.createElement('button');
-      b.className = `data-item${i === selected ? ' active' : ''}`;
+      b.className = `data-item mod-item${i === selected ? ' active' : ''}`;
       b.dataset.index = String(i);
       b.dataset.mod = m.key;
       b.style.gridTemplateColumns = 'minmax(0, 1fr) auto';
-      b.innerHTML = `<span class="data-name">${esc(uiText(m.title))}${m.changed() ? ' <span class="dirty">●</span>' : ''}</span><span class="picker-id">${esc(uiText(m.applied() ? 'on' : 'off'))}</span>`;
+      const applied = !!m.applied();
+      b.innerHTML = `<span class="data-name">${esc(uiText(m.title))}${m.changed() ? ' <span class="dirty">●</span>' : ''}</span><span class="mod-state${applied ? ' on' : ''}">${applied ? '已启用' : '未启用'}</span>`;
       b.onclick = () => onSelect(i);
       list.append(b);
     });
@@ -399,9 +404,9 @@ export class IntegratedMods {
       <div class="data-head">
         <div>
           <h1>${esc(uiText(m.title))}</h1>
-          <div class="meta">Integrated mod · ${on ? 'applied' : 'not applied'} · saved with the game data (battle_data_release.dat)</div>
+          <div class="meta">集成模组 · ${on ? '已启用' : '未启用'} · 随游戏数据保存（battle_data_release.dat）</div>
           ${m.summary ? `<p class="mod-summary">${esc(m.summary)}</p>` : ''}
-          <p class="hint warn">${esc(m.untested ?? 'Not tested in game yet: check a few special characters in different classes (sprite, skills, equipment) before relying on it.')}</p>
+          <p class="hint warn">${esc(m.untested ?? '尚未在游戏中测试：正式使用前，请先检查数名不同职业的特殊角色（精灵图、技能、装备）。')}</p>
           <div class="data-actions">
             ${canApply ? `<button id="mod-apply">${esc(m.applyLabel?.() ?? 'Apply')}</button>` : ''}
             <button id="mod-undo" class="ghost" ${!this.ed.ctx.readOnly?.() && (m.undoChanged?.() ?? m.changed()) ? '' : 'disabled'}>${esc(m.undoLabel ?? 'Undo')}</button>

@@ -2,6 +2,8 @@
 /backups/
 /maps/
 /Data/
+/agent-config.json
+/agent-chats.json
 /loader-source/build/
 .zig-cache/
 zig-cache/

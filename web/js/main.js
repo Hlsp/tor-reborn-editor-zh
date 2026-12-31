@@ -33,6 +33,7 @@ import {installCharacterPickers} from './ui/characterpickers.js';
 import {loadCastIndex,actorSlot} from './game/cutscene.js';
 import {installVersus, versusSettings} from './app/versus.js';
 import {SceneCheck} from './app/scenecheck.js';
+import {installAgent} from './app/agent.js';
 const RELOAD_HINT = /\b[Rr]eload\b|[Rr]ebuild (?:the preview|before)|重新加载|重建预览/; // see offerReload
 
 const $ = (sel) => document.querySelector(sel);
@@ -130,6 +131,7 @@ const openWorldMap = installWorldMap({
   if (state.doc && !state.battles.includes(state.doc) && state.battles[0]) await openBattle(state.battles[0]);
   else if (state.doc && catalog.encounters.has(state.doc.key)) await loadMapFor(state.doc);
 });
+$('#world-map-nav').onclick = () => { void openWorldMap(); };
 versusSettings.addEventListener('message', event => syncVersusExpansion(event.data));
 
 function syncVersusExpansion(project) {
@@ -1128,28 +1130,52 @@ function highlightMode(mode) {
   for (const button of modeButtons) button.classList.toggle('on', button.dataset.mode === mode);
 }
 
-for (const b of modeButtons) {
-  b.onclick = async () => {
-    const mode = b.dataset.mode;
-    state.mode = mode;
-    highlightMode(mode);
-    const layout = mode === 'mods' ? 'data' : mode;
-    for (const id of ['battles', 'cutscenes', 'data', 'maps']) $(`#${id}-layout`).hidden = id !== layout;
-    if (mode === 'cutscenes') {
-      ensureCutscenes();
-      await cutscenes.open();
-    }
-    if (mode === 'battles') renderAll();
-    if (layout === 'data') {
-      try {
-        await openDataEditor();
-        if (state.mode === mode) await dataEditor.showIntegratedMods(mode === 'mods');
-      } catch (error) { toast(error.message, true); }
-    }
-    if (mode === 'maps') await openMapEditor();
-    updateToolbar();
-  };
+function setMapFullscreen(on) {
+  const active = !!on && (state.mode === 'battles' || state.mode === 'maps');
+  document.body.classList.toggle('preview-full', active);
+  for (const button of document.querySelectorAll('.map-fullscreen-btn')) {
+    button.setAttribute('aria-pressed', String(active));
+    button.title = active ? '退出全屏预览 (Esc)' : '全屏预览 (F11)';
+    const label = button.querySelector('span');
+    if (label) label.textContent = active ? '退出全屏' : '全屏预览';
+  }
 }
+
+async function switchMode(mode) {
+  if (mode !== state.mode) setMapFullscreen(false);
+  state.mode = mode;
+  highlightMode(mode);
+  const layout = mode === 'mods' ? 'data' : mode;
+  for (const id of ['battles', 'cutscenes', 'data', 'maps', 'art']) $(`#${id}-layout`).hidden = id !== layout;
+  let result = null;
+  if (mode === 'cutscenes') {
+    ensureCutscenes();
+    await cutscenes.open();
+    result = cutscenes;
+  }
+  if (mode === 'battles') {
+    renderAll();
+    result = state.doc;
+  }
+  if (layout === 'data') {
+    try {
+      await openDataEditor();
+      if (state.mode === mode) await dataEditor.showIntegratedMods(mode === 'mods');
+      result = dataEditor;
+    } catch (error) { toast(error.message, true); }
+  }
+  if (mode === 'maps') {
+    await openMapEditor();
+    result = mapEditor;
+  }
+  if (mode === 'art') {
+    try { result = await openArtViewer(); }
+    catch (error) { toast(error.message, true); }
+  }
+  updateToolbar();
+  return result;
+}
+for (const b of modeButtons) b.onclick = () => switchMode(b.dataset.mode);
 
 // Classes & items editor (built separately; see ui/dataeditor.js)
 $('#toggle-start-tiles').onchange = () => renderAll();
@@ -1247,7 +1273,7 @@ let mapEditor = null;
 async function openMapEditor() {
   if (!mapEditor) {
     const { MapEditor } = await import('./app/mapeditor.js');
-    mapEditor = new MapEditor($('#maps-layout'), { catalog, tables: () => state.tables, toast, setStatus, onChange: updateToolbar, readOnly: () => !!state.info?.readOnly });
+    mapEditor = new MapEditor($('#maps-layout'), { catalog, tables: () => state.tables, toast, setStatus, onChange: updateToolbar, readOnly: () => !!state.info?.readOnly, togglePreviewFullscreen: () => setMapFullscreen(!document.body.classList.contains('preview-full')) });
     window.torEditor.maps = mapEditor;
   }
   await mapEditor.open();
@@ -1511,21 +1537,34 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   for (const [name, m] of Object.entries(MENUS)) if (!$(m.panel).hidden) { showMenu(name, false); $(m.button).focus(); }
 });
-$('#save-editor-open').onclick = () => {
+$('#save-editor-open')?.addEventListener('click', () => {
   showMenu('files', false);
   window.open('/save-editor/', '_blank', 'noopener');
-};
+});
 let artViewer = null;
-$('#art-open').onclick = async () => {
-  showMenu('files', false);
-  try {
+let openingArtViewer = null;
+function openArtViewer() {
+  openingArtViewer ??= (async () => {
     if (!artViewer) {
       const { ArtViewer } = await import('./app/artviewer.js');
-      artViewer = new ArtViewer({ tables: () => state.tables, lang: () => $('#lang').value, pending: () => pendingChanges().total });
+      artViewer = new ArtViewer({ tables: () => state.tables, lang: () => $('#lang').value, pending: () => pendingChanges().total }, $('#art-layout'));
     }
     await artViewer.open();
-  } catch (error) { toast(error.message, true); }
-};
+    return artViewer;
+  })().catch((error) => { openingArtViewer = null; throw error; });
+  return openingArtViewer;
+}
+$('#map-fullscreen')?.addEventListener('click', () => setMapFullscreen(!document.body.classList.contains('preview-full')));
+const displayOptions = $('#display-options');
+document.addEventListener('pointerdown', (e) => {
+  if (displayOptions?.open && !e.target.closest('#display-options')) displayOptions.open = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('preview-full') && e.key === 'Escape') setMapFullscreen(false);
+  if (state.mode === 'battles' && e.key === 'F11') { e.preventDefault(); setMapFullscreen(!document.body.classList.contains('preview-full')); }
+  if (state.mode === 'maps' && e.key === 'F11') { e.preventDefault(); setMapFullscreen(!document.body.classList.contains('preview-full')); }
+  if (e.key === 'Escape' && displayOptions?.open) displayOptions.open = false;
+});
 
 $('#hide-unknown').checked = settings.hideUnknown;
 $('#hide-unknown').onchange = (e) => {
@@ -1630,7 +1669,29 @@ function escapeHtml(s) {
 }
 
 window.torEditor = { state, catalog, mapView, mapView3d, sync, history }; // for debugging from the browser console
-start();
+window.torEditor.agent = installAgent({
+  state,
+  catalog,
+  pendingChanges,
+  save: (options) => save(options),
+  switchMode,
+  openBattle,
+  openWorldMap,
+  applyField,
+  getMapEditor: () => mapEditor,
+  getDataEditor: () => dataEditor,
+  getCutscenes: () => cutscenes,
+  toast,
+  setStatus,
+});
+start().then(async () => {
+  const mode = sessionStorage.getItem('tor-editor:return-mode');
+  if (!mode || !state.info) return;
+  sessionStorage.removeItem('tor-editor:return-mode');
+  if (['battles', 'cutscenes', 'maps', 'data', 'art'].includes(mode)) {
+    try { await switchMode(mode); } catch (err) { console.error(err); }
+  }
+});
 
 loadCastIndex().then(looks=>installCharacterPickers((select,value)=>{
   if(!value||!state.tables||!state.battles.length)return null;

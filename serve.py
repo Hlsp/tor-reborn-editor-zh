@@ -17,10 +17,13 @@ Usage:
                     [--projects <folder>] [--readonly] [--no-browser]
 """
 import argparse
+from backend import agent
+from backend import agent_chats
 from backend import art_registry
 from backend import icon_import
 from backend.apply_progress import ApplyProgress
 from backend import project_merge
+from backend import project_share
 from backend import ai_validation
 from backend import ai_choices_data
 from tools.menu_mods.compiler import loadout_controls
@@ -68,7 +71,7 @@ from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tools.menu_mods.compiler import level_cap_99
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 HERE = Path(__file__).resolve().parent
 WEB_ROOT = HERE / "web"
@@ -77,7 +80,7 @@ API_HEADER = "X-TOR-Editor"  # custom header: blocks cross-site form posts
 TABLE_NAME = "FileTable.bin"
 PROJECT_FILE = "project.json"
 STATE_FILE = ".state.json"  # in the projects folder: {"open": name, "applied": {...}}
-PROJECT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _\-().']{0,59}")
+PROJECT_NAME = re.compile(r"[A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff _\-().']{0,59}")
 
 
 def _sha1(data: bytes) -> str:
@@ -143,7 +146,7 @@ class EditorConfig:
     def project_dir(self, name: str) -> Path:
         name = (name or "").strip()
         if not PROJECT_NAME.fullmatch(name):
-            raise PermissionError("project names use letters, digits, spaces and - _ ( ) ' (up to 60)")
+            raise PermissionError("project names use Chinese, letters, digits, spaces and - _ ( ) ' (up to 60)")
         return self.project_root / name
 
     def project(self, name: str) -> dict:
@@ -299,6 +302,16 @@ class Handler(SimpleHTTPRequestHandler):
         if not self._require_api_header():
             return
         try:
+            if route == "/api/agent/config":
+                return self._json(agent.public_config())
+            if route == "/api/agent/chats":
+                chat_id = self._query().get("id")
+                if chat_id:
+                    try:
+                        return self._json(agent_chats.get_chat(chat_id))
+                    except FileNotFoundError as exc:
+                        return self._error(HTTPStatus.NOT_FOUND, str(exc))
+                return self._json(agent_chats.list_chats())
             if route.startswith(save_editor.API):
                 return save_editor.get(self, route)
             if route.startswith(versus.API):
@@ -331,6 +344,7 @@ class Handler(SimpleHTTPRequestHandler):
                     "menuModsVersion": 1,
                     "dorgaluaXLFixVersion": 1,
                     "projectMergeVersion": 1,
+                    "projectShareVersion": 1,
                     "applyProgressVersion": 1,
                     "specialClassChangeVersion": 2,
                     "specialClassChangeEnabled": menu_options["specialClassChange"],
@@ -425,6 +439,66 @@ class Handler(SimpleHTTPRequestHandler):
             if route == save_editor.API + "folder":
                 # Only where to read saves from: allowed in read-only mode too.
                 return save_editor.choose_folder(self, _atomic_replace)
+            if route == "/api/agent/config":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 65536:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "agent settings request is too large")
+                try:
+                    return self._json(agent.save_config(self._body()))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            if route == "/api/agent/test":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 65536:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "agent settings request is too large")
+                try:
+                    return self._json(agent.test_connection(self._body()))
+                except agent.AgentError as exc:
+                    return self._error(HTTPStatus.BAD_GATEWAY, str(exc))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            if route == "/api/agent/complete":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 24 * 1024 * 1024:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "agent request is too large")
+                try:
+                    return self._json(agent.complete(self._body()))
+                except agent.AgentError as exc:
+                    return self._error(HTTPStatus.BAD_GATEWAY, str(exc))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            if route == "/api/agent/chats":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 16 * 1024 * 1024:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "agent chat request is too large")
+                try:
+                    return self._json(agent_chats.save_chat(self._body()))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            if route == "/api/agent/chats/delete":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 65536:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "agent chat request is too large")
+                try:
+                    return self._json(agent_chats.delete_chat(self._body()))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            if route == "/api/project/share/export":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= 65536:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "share export request is too large")
+                try:
+                    data, filename = project_share.export_package(self.config, self._body())
+                except ValueError as exc:
+                    return self._error(HTTPStatus.UNPROCESSABLE_ENTITY, str(exc))
+                ascii_name = re.sub(r"[^A-Za-z0-9._ -]", "_", filename).strip() or "project-share.torpack"
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Content-Disposition", f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if self.config.read_only:
                 return self._error(HTTPStatus.FORBIDDEN, "server started with --readonly")
             if route == "/api/world-map":
@@ -505,6 +579,16 @@ class Handler(SimpleHTTPRequestHandler):
                 if not 0 < length <= 2 * 1024 * 1024:
                     raise ValueError("Invalid project merge request size")
                 return self._json(project_merge.handle(self, self._body(), menu_runtime, _now, _atomic_replace))
+            if route == "/api/project/share/import":
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if not 0 < length <= project_share.MAX_PACKAGE_BYTES:
+                    return self._error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "分享包过大（上限 256 MB）")
+                try:
+                    return self._json(project_share.import_package(self.config, self.rfile.read(length), _now))
+                except ValueError as exc:
+                    return self._error(HTTPStatus.UNPROCESSABLE_ENTITY, str(exc))
+                except FileExistsError as exc:
+                    return self._error(HTTPStatus.CONFLICT, str(exc))
             if route == "/api/project/apply":
                 return self._project_apply()
             if route == "/api/project/accept-file":
@@ -1686,7 +1770,7 @@ class Handler(SimpleHTTPRequestHandler):
             executable = menu_runtime.game_root(self.config) / "Tactics Ogre Reborn.exe"
             if not executable.is_file():
                 raise ValueError("The selected game folder is missing Tactics Ogre Reborn.exe")
-            executable_hash = menu_runtime.sha(executable.read_bytes())
+            executable_hash = menu_runtime.game_executable_hash(self.config)
             table = self.config.backup_root / TABLE_NAME
             if not table.is_file():
                 table = self.config.resolve(TABLE_NAME)
@@ -2522,6 +2606,7 @@ def main():
     except OSError:
         pass
     url = f"http://127.0.0.1:{args.port}/"
+    print("TO:R Editor 测试版 / Test Build 2026-12-31")
     print(f"TO:R Editor running at {url}")
     print(f"  game data : {data_root}")
     print(f"  backups   : {backup_root}" + ("  (read-only mode)" if args.readonly else ""))

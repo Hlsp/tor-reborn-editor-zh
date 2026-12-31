@@ -2,6 +2,8 @@
 // against real game data. Keys are exact English source strings; patterns are
 // anchored to whole text nodes.
 export const dict = {
+  // Project naming
+  "project names use Chinese, letters, digits, spaces and - _ ( ) ' (up to 60)": "项目名称只能包含中文、字母、数字、空格以及 - _ ( ) '（最多 60 个字符）",
   // Roster and deployment
   'Blue': '蓝方',
   'Red': '红方',

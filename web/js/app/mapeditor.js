@@ -70,40 +70,53 @@ export class MapEditor {
   build() {
     this.built = true;
     this.root.innerHTML = `
-      <aside class="sidebar">
+      <aside class="sidebar map-side">
         <div class="sidebar-head">
-          <h2>Maps <span id="mp-count" class="count"></span></h2>
-          <input id="mp-search" type="search" placeholder="Filter by file, place or map number…">
+          <div class="pane-title-row"><h2>地图列表 <span id="mp-count" class="count"></span></h2></div>
+          <input id="mp-search" type="search" placeholder="搜索文件、地点或地图编号…">
         </div>
         <div id="mp-list" class="battle-list"></div>
       </aside>
-      <section class="stage">
+      <section class="stage map-stage">
         <div class="stage-head">
-          <div class="stage-title"><h1 id="mp-title">Choose a map</h1><span id="mp-meta" class="meta"></span></div>
+          <div class="stage-title-row"><div class="stage-title"><h1 id="mp-title">选择地图</h1><span id="mp-meta" class="meta"></span></div></div>
           <div class="map-controls toolbar">
             <div class="toolbar-group">
-              <span class="toolbar-label">View</span>
-              <button id="mp-rot-l" title="Rotate (Q)">⟲</button><button id="mp-rot-r" title="Rotate (E)">⟳</button>
-              <button id="mp-fit" title="Fit map to view">Fit</button>
+              <span class="toolbar-label">视图</span>
+              <button id="mp-rot-l" title="向左旋转 (Q)">⟲ 左转</button><button id="mp-rot-r" title="向右旋转 (E)">⟳ 右转</button>
+              <button id="mp-fit" title="让地图适应窗口">适应窗口</button>
             </div>
           </div>
         </div>
         <div class="map-wrap">
           <div class="map3d"><canvas id="mp-gl"></canvas><canvas id="mp-overlay"></canvas></div>
-          <div id="mp-hover" class="hover-info">Click a tile to select it · Shift/Ctrl-click to add · drag to orbit · right-drag to pan · right-click for looks</div>
+          <button id="maps-fullscreen" class="map-fullscreen-btn" type="button" title="全屏预览 (F11)" aria-label="全屏预览" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span>全屏预览</span></button>
+          <div id="mp-hover" class="hover-info">点击地块选择 · Shift/Ctrl 点击多选 · 拖动旋转 · 右键拖动平移 · 右键点击外观</div>
         </div>
       </section>
       <aside class="inspector mp-side">
+        <div class="mp-side-head"><div><h2>地图编辑</h2><p>选择工具并编辑当前选中的地块</p></div></div>
         <div class="tabs mp-tabs" role="tablist">
-          <button data-tab="tile" class="on" role="tab">Tile</button><button data-tab="blocks" role="tab">Blocks</button><button data-tab="objects" role="tab">Objects</button><button data-tab="brush" role="tab">Brush</button><button data-tab="sides" role="tab">Sides</button><button data-tab="stamp" role="tab">Stamp</button><button data-tab="library" role="tab">Library</button><button data-tab="backdrop" role="tab">Backdrop</button>
+          <button data-tab="tile" class="on" role="tab">地块</button><button data-tab="blocks" role="tab">方块</button><button data-tab="objects" role="tab">物件</button><button data-tab="brush" role="tab">画笔</button><button data-tab="sides" role="tab">侧面</button><button data-tab="stamp" role="tab">图章</button><button data-tab="library" role="tab">图库</button><button data-tab="backdrop" role="tab">背景</button>
         </div>
-        <div id="mp-inspector" class="mp-pane"></div>
-        <div id="mp-palette" class="mp-pane mp-palette" hidden></div>
+        <div class="mp-pane-wrap">
+          <div id="mp-inspector" class="mp-pane"></div>
+          <div id="mp-palette" class="mp-pane mp-palette" hidden></div>
+        </div>
       </aside>`;
     this.refreshInterfaceLanguage = bindInterfaceMarkup(this.root);
     const $ = (s) => this.root.querySelector(s);
     for (const b of this.root.querySelectorAll('.mp-tabs [data-tab]')) b.onclick = () => { this.tab = b.dataset.tab; this.renderSide(); };
-    if (!SceneView.isSupported()) { $('.map-wrap').innerHTML = '<p class="muted pad">This browser has no WebGL2 with BC7 textures, which the map view needs.</p>'; return; }
+    $('#mp-search').oninput = (e) => { this.filter = e.target.value; this.renderList(); };
+    $('#maps-fullscreen').onclick = () => this.ctx.togglePreviewFullscreen?.();
+    if (!SceneView.isSupported()) {
+      $('.map-wrap').innerHTML = '<p class="muted pad">此浏览器不支持 WebGL2 与 BC7 纹理，无法显示地图预览；左侧地图列表与搜索仍可使用。</p>';
+      for (const id of ['#mp-fit', '#mp-rot-l', '#mp-rot-r']) {
+        const button = $(id);
+        if (button) { button.disabled = true; button.title = '当前浏览器无法显示地图预览'; }
+      }
+      return;
+    }
     this.view = new MapView3D($('#mp-gl'), $('#mp-overlay'), {
       onSelectTile: (tile, mods) => this.clickTile(tile, mods),
       paintActive:()=>this.brush.active,
@@ -114,11 +127,10 @@ export class MapEditor {
       hoverEdges: () => true,
       onContextTile: (tile, at, side) => { this.picker.open(tile, at, side); },
       onDropTile: (tile, dataTransfer) => {
-        if (this.ctx.readOnly()) { this.ctx.toast('Read-only mode: start the server without --readonly to edit.', true); return; }
+        if (this.ctx.readOnly()) { this.ctx.toast('只读模式：请以非 --readonly 方式启动服务器后再编辑。', true); return; }
         this.palette.dropped(tile, dataTransfer).catch((err) => this.ctx.toast(err.message, true));
       },
     });
-    $('#mp-search').oninput = (e) => { this.filter = e.target.value; this.renderList(); };
     $('#mp-fit').onclick = () => this.view.fitView();
     $('#mp-rot-l').onclick = () => { this.view.rotate(-1); this.view.render(); };
     $('#mp-rot-r').onclick = () => { this.view.rotate(1); this.view.render(); };
@@ -153,11 +165,14 @@ export class MapEditor {
       const place = this.ctx.catalog.placeLabel(m.id);
       const encounter = this.ctx.catalog.encounterForMap(m.id);
       const used = this.ctx.catalog.mapLinks(m.id);
-      const uses = [used.battles.length && `${used.battles.length} battle${used.battles.length > 1 ? 's' : ''}`, used.scenes.length && `${used.scenes.length} cutscene${used.scenes.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
-      b.title = [used.battles.length && `Battles: ${used.battles.join(', ')}`, used.scenes.length && `Cutscenes: ${used.scenes.join(', ')}`].filter(Boolean).join('\n');
+      b.title = [used.battles.length && `关卡：${used.battles.join(', ')}`, used.scenes.length && `过场：${used.scenes.join(', ')}`].filter(Boolean).join('\n');
+      const useParts = [];
+      if (used.battles.length) useParts.push(`${used.battles.length} 个关卡`);
+      if (used.scenes.length) useParts.push(`${used.scenes.length} 个过场`);
+      const usesText = useParts.join('、');
       b.innerHTML = `<span class="battle-title">${esc(encounter?.title ?? m.id)}${edited ? ' <span class="dirty">●</span>' : ''}</span>
         ${place ? `<span class="battle-sub">${esc(encounter ? m.id : place)}</span>` : ''}
-        <span class="battle-sub">${m.width}×${m.depth}${i.numbers.length ? ` · map ${i.numbers.join(', ')}` : ''}${/_99_/.test(m.id) ? ' · cutscene' : ''}${uses ? ` · ${uses}` : ''}</span>`;
+        <span class="battle-sub">${m.width}×${m.depth}${i.numbers.length ? ` · 地图 ${i.numbers.join(', ')}` : ''}${/_99_/.test(m.id) ? ' · 过场地图' : ''}${usesText ? ` · ${usesText}` : ''}</span>`;
       b.onclick = () => this.openMap(m.id);
       list.append(b);
     }
@@ -193,15 +208,15 @@ export class MapEditor {
     const encounter = this.ctx.catalog.encounterForMap(this.map.id);
     this.root.querySelector('#mp-title').textContent = encounter?.title ?? this.map.id;
     const place = encounter ? this.map.id : this.ctx.catalog.placeLabel(this.map.id);
-    this.root.querySelector('#mp-meta').textContent = `${place ? `${place} · ` : ''}${this.map.width}×${this.map.depth}${i.numbers.length ? ` · map number ${i.numbers.join(', ')}` : ''}`;
+    this.root.querySelector('#mp-meta').textContent = `${place ? `${place} · ` : ''}${this.map.width}×${this.map.depth}${i.numbers.length ? ` · 地图编号 ${i.numbers.join(', ')}` : ''}`;
   }
 
   renderHover(h) {
     const el = this.root.querySelector('#mp-hover');
     const t = h?.tile;
-    if (!t) { el.textContent = uiText('Click a tile to select it · Shift/Ctrl-click to add · drag to orbit · right-drag to pan · right-click for looks'); return; }
+    if (!t) { el.textContent = '点击地块选择 · Shift/Ctrl 点击多选 · 拖动旋转 · 右键拖动平移 · 右键点击外观'; return; }
     const o = this.map.originalTile(t.index);
-    el.textContent = `Tile ${t.x}, ${t.y} · height ${t.height}${o.height !== t.height ? ` (was ${o.height})` : ''} · ${this.kindName(this.map.materials[t.surface]?.kind)} (terrain ${t.surface})${t.object !== null ? ` · object ${t.object}` : ''}`;
+    el.textContent = `地块 ${t.x}, ${t.y} · 高度 ${t.height}${o.height !== t.height ? `（原 ${o.height}）` : ''} · ${this.kindName(this.map.materials[t.surface]?.kind)}（地形 ${t.surface}）${t.object !== null ? ` · 物件 ${t.object}` : ''}`;
   }
 
   // ---- selection --------------------------------------------------------
@@ -377,6 +392,58 @@ export class MapEditor {
     this.ctx.onChange();
     this.renderList();
     this.refresh();
+  }
+
+  /** Apply per-tile edits in one pass (used by the built-in Agent). */
+  applyTileChanges(changes) {
+    if (this.ctx.readOnly()) throw new Error('Read-only mode: start the server without --readonly to edit.');
+    if (!this.map) throw new Error('Open a map first.');
+    if (!Array.isArray(changes) || !changes.length) throw new Error('No tile changes given.');
+    let changed = 0, heightChanged = false, looks = 0, noLook = null;
+    for (const change of changes) {
+      if (!change || !Number.isInteger(change.x) || !Number.isInteger(change.y))
+        throw new Error('Tile changes need integer x and y.');
+      const tile = this.map.tileAt(change.x, change.y);
+      if (!tile) throw new Error(`Tile ${change.x},${change.y} is outside the ${this.map.width}×${this.map.depth} map.`);
+      if (change.height !== undefined) {
+        const height = Number(change.height);
+        if (!Number.isInteger(height) || height < 0 || height > MAX_HEIGHT)
+          throw new Error(`Tile ${change.x},${change.y}: height must be an integer from 0 to ${MAX_HEIGHT}.`);
+        if (this.map.set(tile.index, 'height', height)) { changed++; heightChanged = true; }
+      }
+      if (change.surface !== undefined) {
+        const surface = Number(change.surface);
+        if (!Number.isInteger(surface) || surface < 0 || surface > 255)
+          throw new Error(`Tile ${change.x},${change.y}: surface must be an integer from 0 to 255.`);
+        if (this.map.set(tile.index, 'surface', surface)) {
+          changed++;
+          if (this.lookWithTerrain) {
+            const like = this.madeWith(surface, this.map.tiles[tile.index]);
+            if (like) { this.map.setLook(tile.index, like.index); looks++; } else noLook = surface;
+          }
+        }
+      }
+      if (change.object !== undefined) {
+        const object = change.object === null || change.object === '' ? null : Number(change.object);
+        if (object !== null && (!Number.isInteger(object) || object < 0 || object > 254))
+          throw new Error(`Tile ${change.x},${change.y}: object must be null or an integer from 0 to 254.`);
+        if (this.map.set(tile.index, 'object', object)) {
+          changed++;
+          const surface = this.map.tiles[tile.index].surface;
+          if (this.map.set(tile.index, 'surface', this.codeFor(surface, object))) changed++;
+        }
+      }
+    }
+    if (!changed) return { changed: 0, looks: 0, noLook: null };
+    if (heightChanged || looks) this.showModel();
+    if (noLook !== null) this.ctx.toast(`No tile of this map was made with terrain ${noLook}, so the look stays (the terrain still changed).`);
+    this.files.set(this.map.id, this.map);
+    if (!this.map.dirty) this.files.delete(this.map.id);
+    this.view?.refreshObjects();
+    this.ctx.onChange();
+    this.renderList();
+    this.refresh();
+    return { changed, looks, noLook };
   }
 
   revert(indices) {

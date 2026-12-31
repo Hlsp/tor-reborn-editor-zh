@@ -67,12 +67,12 @@ export class MapPalette {
     box.innerHTML = `
       <div class="mp-pal-head">
         <div class="mp-room"></div>
-        <label class="field"><span class="field-label">${tab === 'blocks' ? 'Blocks from' : 'Objects from'}</span><select class="mp-pal-src">${options}</select></label>
-        ${tab === 'blocks' ? `<div class="mp-mode" role="radiogroup" aria-label="What placing a block does">
-          <label title="The tile goes up one height step and takes the block's top and sides. Click again to keep building up."><input type="radio" name="mp-mode" value="stack" ${this.mode === 'stack' ? 'checked' : ''}> Place a block (+1 height)</label>
-          <label title="Only the tile's look changes; its height stays."><input type="radio" name="mp-mode" value="paint" ${this.mode === 'paint' ? 'checked' : ''}> Paint the top only</label>
+        <label class="field"><span class="field-label">${tab === 'blocks' ? '方块来源' : '物件来源'}</span><select class="mp-pal-src">${options}</select></label>
+        ${tab === 'blocks' ? `<div class="mp-mode" role="radiogroup" aria-label="放置方块时的操作">
+          <label title="地块高度增加一级，并采用方块顶面与侧面。再次点击可继续向上堆叠。"><input type="radio" name="mp-mode" value="stack" ${this.mode === 'stack' ? 'checked' : ''}> 放置方块（高度 +1）</label>
+          <label title="只改变地块外观，不改变高度。"><input type="radio" name="mp-mode" value="paint" ${this.mode === 'paint' ? 'checked' : ''}> 仅绘制顶面</label>
         </div>
-        <div class="mp-mode-actions"><button class="mp-lower" title="Lower the selected tiles one height step (Shift-click a tile while a block is picked does the same)">Take a block off (−1)</button><button class="mp-disarm ghost" ${this.armed ? '' : 'disabled'}>Stop placing</button></div>` : ''}
+        <div class="mp-mode-actions"><button class="mp-lower" title="把选中的地块降低一级（选中方块时 Shift 点击地块效果相同）">移除方块（高度 −1）</button><button class="mp-disarm ghost" ${this.armed ? '' : 'disabled'}>停止放置</button></div>` : ''}
         <p class="hint mp-pal-hint"></p>
       </div>
       <div class="mp-grid"></div>`;
@@ -92,10 +92,10 @@ export class MapPalette {
     const n = this.ed.selected.size;
     const hint = box.querySelector('.mp-pal-hint');
     if (!hint) return;
-    if (this.ed.tab === 'blocks' && this.armed) hint.textContent = `Block picked: click tiles on the map to ${this.mode === 'stack' ? 'build up with it, one step per click' : 'paint them with it'}. Shift-click takes a block off. Ctrl-click selects.`;
+    if (this.ed.tab === 'blocks' && this.armed) hint.textContent = `已选中方块：在地图上点击地块即可${this.mode === 'stack' ? '逐级堆叠放置' : '绘制外观'}；Shift 点击可移除方块，Ctrl 点击用于选择。`;
     else hint.textContent = this.ed.tab === 'blocks'
-      ? `Click a block to pick it, then click tiles on the map to place it. Or drag one onto a tile.${n ? ` Picking one also gives it to the ${n} selected tile${n > 1 ? 's' : ''}.` : ''}`
-      : `Drag one onto a tile, or click one to give it to the ${n ? `${n} selected tile${n > 1 ? 's' : ''}` : 'selected tiles (none selected yet)'}.`;
+      ? `点击方块选中，再点击地图地块放置；也可以直接拖到地块上。${n ? `选中方块后也会同时应用到已选的 ${n} 个地块。` : ''}`
+      : `把一个物件拖到地块上，或点击物件后应用到已选的 ${n ? `${n} 个地块` : '地块（当前尚未选择地块）'}。`;
   }
 
   // ---- blocks -----------------------------------------------------------
@@ -105,14 +105,14 @@ export class MapPalette {
     try {
       free = freeRoom(map).size;
     } catch (err) {
-      box.querySelector('.mp-room').innerHTML = `<p class="muted">${esc(err.message)}: blocks can't be copied into it.</p>`;
+      box.querySelector('.mp-room').innerHTML = `<p class="muted">${esc(err.message)}：无法将方块复制到此地图。</p>`;
       if (foreign) return;
     }
     if (free !== undefined) {
       box.querySelector('.mp-room').innerHTML = `
-        <div class="mp-room-line"><b>Atlas room</b><span>${free} of ${ATLAS_CELLS} cells free</span></div>
+        <div class="mp-room-line"><b>图集空间</b><span>${free} / ${ATLAS_CELLS} 个格子空闲</span></div>
         <div class="meter"><i style="width:${Math.round((100 * free) / ATLAS_CELLS)}%"></i></div>
-        <p class="hint">Blocks from this map are free. One from another map copies its picture into this map's texture atlas and takes the cells shown on it, once; more tiles of that block are free.</p>`;
+        <p class="hint">当前地图的方块可自由使用。其他地图的方块会将其图像复制到当前地图的纹理图集，并占用显示的格子；之后更多地块可复用同一图像，无需再次复制。</p>`;
     }
     let tops;
     try {

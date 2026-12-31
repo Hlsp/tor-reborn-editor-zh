@@ -207,12 +207,10 @@ export class RaceRules {
       const match = /^com_class00_unit(\d{4})_00$/.exec(name);
       if (!match || Number(match[1]) >= NO_ICON) continue;
       const id = Number(match[1]);
-      options.push({ id, name: [...(names.get(id) ?? [])].join(' / ') || `Class art ${id}`,
-                     art: () => this.iconCanvas(id, 0.5) });
+      options.push({ id, name: [...(names.get(id) ?? [])].join(' / ') || `职业图像 ${id}`, art: () => this.iconCanvas(id, 0.5) });
     }
     options.sort((a, b) => Number(!names.has(a.id)) - Number(!names.has(b.id)) || a.name.localeCompare(b.name));
-    // 255: no picture. With Integrated Mods › Miscellaneous › One-sex classes on, the class is hidden from these units.
-    return [{ id: NO_ICON, name: 'None (not available with One-sex classes)' }, ...options];
+    return [{ id: NO_ICON, name: '无（开启单性别职业后不可用）' }, ...options];
   }
 
   async setPicture(set, scale) {
@@ -230,19 +228,19 @@ export class RaceRules {
   renderDetail(detail, set, filter, onFilter, onChange) {
     const n = this.count(set);
     const look = set.ownSprite
-      ? 'Units of this race keep their own sprite whatever their class.'
-      : 'Units take each class’s own sprite, so a class made for another race shows that race’s look.';
+      ? '此种族/职业组内的单位会保留自身精灵图，不受当前职业影响。'
+      : '单位使用当前职业的精灵图；为其他种族制作的职业会显示该职业的种族外观。';
     detail.innerHTML = `
       <div class="data-head">
         <div class="data-pics"></div>
         <div>
           <h1>${esc(set.label)}</h1>
-          <div class="meta">${set.builtin ? 'Special class-change group' : 'Class set'} ${set.bit} · ${n} class${n === 1 ? '' : 'es'} available · ${set.units} unit template${set.units === 1 ? '' : 's'}</div>
+          <div class="meta">${set.builtin ? '特殊转职组' : '职业组合'} ${set.bit} · 可用职业 ${n} 个 · 关联单位模板 ${set.units} 个</div>
           <div class="meta">${esc(look)}</div>
-          <p class="hint">Menu art is shared by units of the same race. It changes the class-change picture. Classes with dedicated art use their own picture.</p>
+          <p class="hint">同一职业组内的单位共享菜单图像，它决定转职界面的立绘；拥有专属图像的职业会优先显示自己的图像。</p>
           <div class="data-actions">
-            <input id="field-filter" type="search" placeholder="Find a class…" value="${esc(filter)}">
-            <button id="data-revert" class="ghost" ${this.setChanged(set) && !this.ed.ctx.readOnly() ? '' : 'disabled'}>Revert class rules</button>
+            <input id="field-filter" type="search" placeholder="查找职业…" value="${esc(filter)}">
+            <button id="data-revert" class="ghost" ${this.setChanged(set) && !this.ed.ctx.readOnly() ? '' : 'disabled'}>还原职业规则</button>
           </div>
         </div>
       </div>
@@ -261,7 +259,7 @@ export class RaceRules {
     const off = all.filter(({ c }) => !this.isOn(c, set)).sort((a, b) => a.name.localeCompare(b.name));
     const readOnly = this.ed.ctx.readOnly();
     box.innerHTML = '';
-    for (const [title, list] of [[`Available (${on.length})`, on], [`Not available (${off.length})`, off]]) {
+    for (const [title, list] of [[`可用职业（${on.length}）`, on], [`未启用职业（${off.length}）`, off]]) {
       const h = document.createElement('h3');
       h.className = 'race-group';
       h.textContent = title;
@@ -273,11 +271,11 @@ export class RaceRules {
         const allowed = this.isOn(c, set);
         const changed = this.classChanged(c, set);
         card.className = `race-class${changed ? ' edited' : ''}`;
-        card.title = `Allows members of ${set.label} to change to ${name} (class #${c}). Class marks and story requirements still apply. The destination class supplies its stats and ability lists; a personal sprite override can keep the character’s appearance.${changed ? ' Changed from the loaded rules.' : ''}`;
+        card.title = `允许 ${set.label} 组的单位转职为 ${name}（职业 #${c}）。职业纹章与剧情条件仍然生效。目标职业提供属性与能力列表；个人精灵图覆盖可保留角色外观。${changed ? ' 已相对载入规则发生修改。' : ''}`;
         card.innerHTML = `<span class="race-icon"></span><label class="race-name" for="race-allowed-${c}">${esc(name)}</label><input id="race-allowed-${c}" type="checkbox" ${allowed ? 'checked' : ''} ${readOnly ? 'disabled' : ''}>`;
         attachHelp(card.querySelector('input'), card.title);
         card.querySelector('input').onchange = (e) => {
-          if (this.ed.ctx.readOnly()) { e.target.checked = !e.target.checked; this.ed.ctx.toast('Read-only mode: start the server without --readonly to edit.', true); return; }
+          if (this.ed.ctx.readOnly()) { e.target.checked = !e.target.checked; this.ed.ctx.toast('只读模式：请以非 --readonly 方式启动服务器后再编辑。', true); return; }
           this.setOn(c, set, e.target.checked);
           onChange();
         };
@@ -289,7 +287,7 @@ export class RaceRules {
           const art = document.createElement('div');
           art.className = 'race-art';
           for (const col of columns) {
-            const label = columns.length === 1 ? 'Menu art' : col === ICON_HUMAN_MALE ? 'Male menu art' : 'Female menu art';
+            const label = columns.length === 1 ? '菜单图像' : col === ICON_HUMAN_MALE ? '男性菜单图像' : '女性菜单图像';
             const value = this.classRow(c)[col];
             const picker = createPicker({ options: [{ id: value, name: label }], value, allowRaw: false,
               beforeOpen: () => this.menuArtOptions(col),
@@ -304,13 +302,13 @@ export class RaceRules {
           const blank = columns.filter((col) => this.classRow(c)[col] === NO_ICON);
           if (blank.length) {
             const oneSex = !!this.ed.menuMods?.value?.oneSexClasses;
-            const who = blank.length === columns.length ? 'every unit in this set'
-              : blank.map((col) => col === ICON_HUMAN_MALE ? 'male units' : col === ICON_HUMAN_FEMALE ? 'female units' : 'this race').join(' and ');
+            const who = blank.length === columns.length ? '该职业组的所有单位'
+              : blank.map((col) => col === ICON_HUMAN_MALE ? '男性单位' : col === ICON_HUMAN_FEMALE ? '女性单位' : '该种族').join('与');
             const note = document.createElement('small');
             note.className = 'hint' + (oneSex && blank.length < columns.length ? '' : ' warn');
             note.textContent = oneSex
-              ? (blank.length === columns.length ? `No menu art: hidden from ${who}.` : `Not available to ${who} (One-sex classes).`)
-              : `No menu art for ${who}: the game shows a placeholder. Turn on Integrated Mods › Miscellaneous › One-sex classes to hide the class from them instead.`;
+              ? (blank.length === columns.length ? `没有菜单图像：不会向${who}显示。` : `对${who}不可用（单性别职业）。`)
+              : `${who}没有菜单图像：游戏会显示占位图。可在“集成模组 → 杂项 → 单性别职业”中隐藏该职业。`;
             card.append(note);
           }
         }

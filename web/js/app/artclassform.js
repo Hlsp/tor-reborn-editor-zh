@@ -10,7 +10,7 @@ export async function classForm(importer, host) {
   if (!info.classImportVersion) throw new Error('Restart the updated editor to create classes.');
   const tables = importer.viewer.ctx.tables();
   host.innerHTML = `<div class="art-import-fields">
-    <label>Class name<input data-character-name maxlength="80" placeholder="Samurai" required></label>
+    <label>Class name<input data-character-name maxlength="80" placeholder="武士" required></label>
     <label>Female class name (optional)<input data-female-name maxlength="80" placeholder="Same as class name"></label>
     <label>Copy class rules from<select data-class></select></label>
     <label>Class description<textarea data-class-description maxlength="1000" rows="3" required></textarea></label>

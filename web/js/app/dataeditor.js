@@ -860,12 +860,26 @@ export class DataEditor {
 
   // ---- UI ------------------------------------------------------------------------
   build() {
+    const visible = TABS.filter((k) => (k !== RACES || this.races) && (!k.panel || this.panels?.[k.panel]));
+    const group = (label, keys) => {
+      const items = visible.filter((k) => keys.includes(k.key));
+      if (!items.length) return '';
+      return `<div class="data-tab-group"><div class="data-tab-title">${label}</div><div class="data-tab-grid">${items.map((k) => `<button type="button" data-kind="${k.key}">${esc(uiText(k.title))}</button>`).join('')}</div></div>`;
+    };
     this.root.innerHTML = `
+      <aside class="data-nav" aria-label="数据分类">
+        <div class="data-nav-head"><h2>数据分类</h2><p>选择要编辑的数据表或工具</p></div>
+        <div class="tabs data-tabs" role="tablist">
+          ${group('基础数据', ['class', 'armament', 'commodity', 'effect', 'template'])}
+          ${group('配置工具', ['ai', 'spellset', 'skillset', 'autoloadouts'])}
+          ${group('规则与其他', ['crafting', 'race', 'others'])}
+        </div>
+      </aside>
       <aside class="sidebar data-side">
-        <div class="sidebar-head">
-          <div class="tabs">${TABS.filter((k) => (k !== RACES || this.races) && (!k.panel || this.panels?.[k.panel])).map((k) => `<button data-kind="${k.key}">${k.title}</button>`).join('')}</div>
-          <input id="data-search" type="search" placeholder="Search by name or #id…">
-          <label class="toggle"><input id="data-named" type="checkbox" checked> Named entries only</label>
+        <div class="sidebar-head data-side-head">
+          <div class="data-side-title"><h2 id="data-side-name">数据列表</h2><span id="data-side-count" class="count"></span></div>
+          <input id="data-search" type="search" placeholder="按名称或 #ID 搜索…">
+          <label class="toggle"><input id="data-named" type="checkbox" checked> 仅显示有名称的条目</label>
         </div>
         <div id="data-list" class="data-list"></div>
       </aside>
@@ -893,10 +907,17 @@ export class DataEditor {
   }
 
   renderList() {
-    this.root.querySelector('.sidebar-head').hidden = this.kind === MODS;
+    const modsMode = this.kind === MODS;
+    this.root.classList.toggle('mods-mode', modsMode);
+    const sideHead = this.root.querySelector('.sidebar-head');
+    if (sideHead) sideHead.hidden = modsMode;
+    const sideName = this.root.querySelector('#data-side-name');
+    if (sideName) sideName.textContent = modsMode ? '集成模组' : uiText(this.kind?.title || '数据列表');
+    const sideCount = this.root.querySelector('#data-side-count');
+    if (sideCount) sideCount.textContent = '';
     for (const b of this.root.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.kind === (this.kind === SHOP ? 'others' : this.tabKey));
     if (this.kind === RACES) { this.renderRaceList(); return; }
-    if (this.kind === MODS) { this.mods.renderList(this.root.querySelector('#data-list'), this.selected, (i) => this.select(i)); return; }
+    if (modsMode) { this.mods.renderList(this.root.querySelector('#data-list'), this.selected, (i) => this.select(i)); return; }
     if (this.kind.panel) { this.panels[this.kind.panel].renderList(this.root.querySelector('#data-list'), this.selected, this.filter, (i) => this.select(i)); return; }
     const list = this.root.querySelector('#data-list');
     const q = this.filter.trim().toLowerCase();
@@ -951,7 +972,7 @@ export class DataEditor {
 
   listName({ kind, i, name, skills }) {
     const dirty = this.rowChanged(i, kind) || skills.some((skill) => this.rowChanged(skill.i, 'skill'));
-    return `${esc(name || '(unnamed)')}${dirty ? ' <span class="dirty">●</span>' : ''}`;
+    return `${esc(name || '（未命名）')}${dirty ? ' <span class="dirty">●</span>' : ''}`;
   }
 
   async select(i, skill = null) {
@@ -1030,13 +1051,14 @@ export class DataEditor {
     const schema = this.schemas[kind];
     const row = this.row(i);
     const skills = kind === 'effect' ? this.skillRecords().linked.get(i) ?? [] : [];
-    const name = this.name(kind, i) || skills.find((skill) => skill.name)?.name || '(unnamed)';
+    const name = this.name(kind, i) || skills.find((skill) => skill.name)?.name || '（未命名）';
     const hasViewer = ['effect','commodity','armament'].includes(kind);
     const actions = `
           <div class="data-actions">
-            <input id="field-filter" type="search" placeholder="Find a field…" value="${esc(this.fieldFilter)}">
-            <button id="data-revert" class="ghost" ${this.rowChanged(i) && (this.originalRowStart(kind, i) !== null || i === this.table().count - 1) ? '' : 'disabled'}>${this.originalRowStart(kind, i) === null ? 'Remove this new entry' : 'Revert this entry'}</button>
-            ${NEW_ENTRY[kind] ? `<button id="data-new" class="ghost" title="${kind === 'armament' ? 'Uses one of the equipment rows the game never uses' : kind === 'class' ? 'Uses one of the class rows the game never uses (no texts, no unit)' : 'Adds a row at the end of the table: not yet tested in game'}">New ${{ armament: 'equipment', class: 'class' }[kind] ?? 'entry'} from this one</button>` : ''}
+            <input id="field-filter" type="search" placeholder="查找字段…" value="${esc(this.fieldFilter)}">
+            ${this.schemas[kind] ? '<button id="data-field-dict" class="ghost" title="查看当前数据表的全部字段：键名、偏移、大小、类型与范围">字段字典</button>' : ''}
+            <button id="data-revert" class="ghost" ${this.rowChanged(i) && (this.originalRowStart(kind, i) !== null || i === this.table().count - 1) ? '' : 'disabled'}>${this.originalRowStart(kind, i) === null ? '移除此新建条目' : '还原此条目'}</button>
+            ${NEW_ENTRY[kind] ? `<button id="data-new" class="ghost" title="${kind === 'armament' ? '使用游戏中从未使用的装备行' : kind === 'class' ? '使用游戏中从未使用的职业行（无文本、无单位）' : '在表尾追加一行；尚未在游戏内测试'}">基于此条目新建${{ armament: '装备', class: '职业' }[kind] ?? '条目'}</button>` : ''}
           </div>`;
     detail.innerHTML = `
       <div class="data-head ${hasViewer ? 'data-head-effect' : 'data-head-wrap'}">
@@ -1049,10 +1071,9 @@ export class DataEditor {
           ${kind === 'class' && i > 0 ? '<div data-class-list-art></div>' : ''}
           ${KIND_HINTS[kind] ? `<p class="hint">${KIND_HINTS[kind]}</p>` : ''}
           ${kind === 'class' && this.marks && this.marks.mark(i) !== null ? '<div class="data-mark"></div>' : ''}
-          ${hasViewer ? actions : ''}
         </div>
       </div>
-      ${hasViewer ? '' : `<div class="data-bar">${actions}</div>`}
+      <div class="data-bar">${actions}</div>
       ${kind === 'effect' ? '<div data-visual-author></div>' : ''}
       ${skills.length ? '<div class="data-linked-skills"></div>' : ''}
       <div class="data-groups"></div>`;
@@ -1075,6 +1096,7 @@ export class DataEditor {
     this.picture(kind, i, true).then((c) => c && pics.append(c));
     if (kind === 'class') this.femaleSprite(i).then((c) => c && pics.append(c));
     detail.querySelector('#field-filter').oninput = (e) => { this.fieldFilter = e.target.value; this.renderGroups(detail, schema, row, i); };
+    detail.querySelector('#data-field-dict')?.addEventListener('click', () => this.showFieldDictionary(kind, schema));
     detail.querySelector('#data-revert').onclick = () => {
       const o = this.originalRowStart(kind, i);
       if (o === null) {
@@ -1410,7 +1432,7 @@ export class DataEditor {
     if (!options.length) {
       const hint = document.createElement('small');
       hint.className = 'hint';
-      hint.textContent = 'Add an icon of this type in Files → Art importer/exporter.';
+      hint.textContent = '请在“美术资源”模式中为当前类型添加图标。';
       label.append(hint);
     }
     host.replaceChildren(label);
@@ -1459,15 +1481,15 @@ export class DataEditor {
     const sharing = keys.id === null ? 1
       : Array.from({ length: this.tables[kind].count }, (_, r) => r).filter((r) => this.textKeys(kind, r).id === keys.id).length;
     // every text box shows, even where the game has no text yet: typing creates it (all languages, on save)
-    const fields = [['name', kind === 'class' ? 'Name (male)' : 'Name'], ['female', 'Name (female)'], ['help', 'Description']]
+    const fields = [['name', kind === 'class' ? '名称（男性）' : '名称'], ['female', '名称（女性）'], ['help', '说明']]
       .filter(([k]) => keys[k]);
     const mark = (key) => (this.renames.has(key) ? '<span class="changed">●</span>' : '');
     box.innerHTML = fields.map(([k, label]) => `<label class="field${k === 'help' ? ' wide' : ''}"><span class="field-label">${label}${mark(keys[k])}</span>${
-      k === 'help' ? `<textarea data-key="${esc(keys[k])}" rows="2" placeholder="(no text yet)">${esc(this.editText(keys[k]) ?? '')}</textarea>` : `<input data-key="${esc(keys[k])}" value="${esc(this.editText(keys[k]) ?? '')}" placeholder="(no text yet)">`
+      k === 'help' ? `<textarea data-key="${esc(keys[k])}" rows="2" placeholder="（暂无文本）">${esc(this.editText(keys[k]) ?? '')}</textarea>` : `<input data-key="${esc(keys[k])}" value="${esc(this.editText(keys[k]) ?? '')}" placeholder="（暂无文本）">`
     }</label>`).join('')
-      + `<p class="hint">Edits the game text <code>${esc(keys.name.replace(/_(MALE|NAME)$/, ''))}</code>${sharing > 1 ? ` · shared by ${sharing} entries (they all change)` : ''} ·
-        <label class="inline"><input type="checkbox" class="all-langs" ${this.allLanguages ? 'checked' : ''}> same text in every language</label>
-        ${sharing > 1 && NAME_IDS[kind] ? `<button class="ghost own-name" ${this.freeNameId(kind) ? '' : 'disabled title="Every name ID of this kind is in use"'}>Give this entry its own name</button>` : ''}</p>`;
+      + `<p class="hint">编辑游戏文本 <code>${esc(keys.name.replace(/_(MALE|NAME)$/, ''))}</code>${sharing > 1 ? ` · 被 ${sharing} 个条目共享（修改会同时生效）` : ''} ·
+        <label class="inline"><input type="checkbox" class="all-langs" ${this.allLanguages ? 'checked' : ''}> 所有语言使用相同文本</label>
+        ${sharing > 1 && NAME_IDS[kind] ? `<button class="ghost own-name" ${this.freeNameId(kind) ? '' : 'disabled title="此类文本编号已全部占用"'}>为此条目分配独立名称</button>` : ''}</p>`;
     for (const el of box.querySelectorAll('[data-key]')) {
       el.onchange = () => {
         if (this.ctx.readOnly?.()) {
@@ -1580,6 +1602,54 @@ export class DataEditor {
       this.renderMark(box, c);
     });
     this.renderAlwaysAvailable(box, c);
+  }
+
+  showFieldDictionary(kind, schema) {
+    const rows = [];
+    const walk = (groups, path = []) => {
+      for (const group of groups || []) {
+        const label = uiText(group.label || '');
+        const next = [...path, label].filter(Boolean);
+        for (const field of group.fields || []) rows.push({ ...field, group: next.join(' / ') });
+        if (group.groups) walk(group.groups, next);
+      }
+    };
+    walk(schema.groups);
+    const text = (value) => value === undefined || value === null ? '' : String(value);
+    const body = rows.map((field) => {
+      const offset = Number(field.offset) || 0;
+      const options = Array.isArray(field.options) ? ` · ${field.options.length} 个选项` : '';
+      const max = field.max !== undefined && field.max !== null ? `最大 ${text(field.max)}` : '';
+      const help = dataFieldHelp(kind, field) || field.notes || '';
+      return `<tr>
+        <td>${esc(field.group)}</td>
+        <td><code>${esc(field.key)}</code></td>
+        <td>${esc(uiText(field.label || ''))}</td>
+        <td>0x${offset.toString(16).padStart(4, '0')}</td>
+        <td>${esc(text(field.size))}</td>
+        <td>${esc(text(field.type))}</td>
+        <td>${esc([max, options].filter(Boolean).join(' · '))}</td>
+        <td class="muted">${esc(String(help).slice(0, 220))}</td>
+      </tr>`;
+    }).join('');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'project-dialog data-dict-dialog';
+    dialog.innerHTML = `
+      <header class="data-dict-head">
+        <h2>${esc(uiText(schema.title || kind))} · 字段字典</h2>
+        <p class="hint">共 ${rows.length} 个字段 · 每条记录 ${esc(text(schema.rowSize))} 字节。偏移按每条记录的字节位置显示。</p>
+      </header>
+      <div class="data-dict-body">
+        <table>
+          <thead><tr><th>分组</th><th>键名</th><th>显示名</th><th>偏移</th><th>大小</th><th>类型</th><th>范围/选项</th><th>说明</th></tr></thead>
+          <tbody>${body || '<tr><td colspan="8">此数据表没有可显示的字段定义。</td></tr>'}</tbody>
+        </table>
+      </div>
+      <footer class="data-dict-foot"><button type="button" class="primary">关闭</button></footer>`;
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.querySelector('.data-dict-foot button').onclick = () => dialog.close();
+    document.body.append(dialog);
+    dialog.showModal();
   }
 
   renderGroups(detail, schema, row, i) {

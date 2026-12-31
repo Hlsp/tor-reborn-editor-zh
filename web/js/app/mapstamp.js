@@ -131,21 +131,21 @@ export class MapStamp {
 
   render(box) {
     const ed = this.ed, map = ed.map;
-    if (!map) { box.innerHTML = '<p class="muted pad">Choose a map.</p>'; return; }
+    if (!map) { box.innerHTML = '<p class="muted pad">请选择地图。</p>'; return; }
     const n = ed.selected.size;
     const canRevert = this.last && this.last.map === map.id;
     box.innerHTML = `
       <div class="mp-pal-head">
-        <p class="hint">A stamp is a copy of some tiles: their heights, looks, terrain and objects. Make one from any map, then open the map you're building and click where it should go.</p>
+        <p class="hint">图章是若干地块的副本，包含高度、外观、地形与物件。可在任意地图复制图章，再打开目标地图点击要放置的位置。</p>
         <div class="mp-mode-actions">
-          <button class="st-box" ${n > 1 ? '' : 'disabled'} title="Select every tile of the rectangle around the selected tiles">Fill the box</button>
-          <button class="st-copy" ${n ? '' : 'disabled'}>Copy ${n || 'the'} selected tile${n === 1 ? '' : 's'} as a stamp</button>
+          <button class="st-box" ${n > 1 ? '' : 'disabled'} title="选中围绕当前所选地块的最小矩形内全部地块">填满矩形范围</button>
+          <button class="st-copy" ${n ? '' : 'disabled'}>将已选的 ${n || ''} 个地块复制为图章</button>
         </div>
         <div class="mp-mode-actions">
-          <button class="st-stop ghost" ${this.picked >= 0 ? '' : 'disabled'}>Stop placing</button>
-          <button class="st-revert ghost" ${canRevert ? '' : 'disabled'} title="Puts the tiles of the last stamp back as the map was made">Revert the last stamp's tiles</button>
+          <button class="st-stop ghost" ${this.picked >= 0 ? '' : 'disabled'}>停止放置</button>
+          <button class="st-revert ghost" ${canRevert ? '' : 'disabled'} title="把上一次图章覆盖的地块恢复为地图原始状态">还原上次图章地块</button>
         </div>
-        <p class="hint">${this.picked >= 0 ? 'Stamp picked: click a tile on the map and its top-left corner goes there, built up from that tile\'s height. Shift- or Ctrl-click still selects.' : this.stamps.length ? 'Click a stamp below to pick it.' : 'No stamps yet: select some tiles and copy them.'}</p>
+        <p class="hint">${this.picked >= 0 ? '已选中图章：点击地图地块，图章左上角会落在该位置，并按照该格高度构建。Shift 或 Ctrl 点击仍可继续选择地块。' : this.stamps.length ? '点击下方图章即可选中。' : '尚无图章：请先选择一些地块并复制。'}</p>
       </div>
       <div class="st-list"></div>`;
     box.querySelector('.st-box').onclick = () => this.fillBox();

@@ -278,11 +278,11 @@ export class SceneView {
   async saveBackdropAlignment() {
     const b=this.backdrop;if(!b)return;
     const snapshot=JSON.stringify(b.adjust);
-    b.saveMessage='Saving…';this.renderBackdropPanel();
+    b.saveMessage='正在保存…';this.renderBackdropPanel();
     try{
       const response=await fetch('/api/preview-alignment',{method:'POST',headers:{'X-TOR-Editor':'1','Content-Type':'application/json'},body:JSON.stringify({map:this.scene.name,version:b.alignmentVersion,adjust:JSON.parse(snapshot)})});
-      if(!response.ok)throw new Error('Save failed. Restart the updated editor server and check that it is writable.');
-      b.persisted=JSON.stringify(b.adjust)===snapshot;b.saveMessage=b.persisted?'Alignment saved':'Unsaved alignment';
+      if(!response.ok)throw new Error('保存失败：请重启更新后的编辑器服务器，并确认服务器可写入。');
+      b.persisted=JSON.stringify(b.adjust)===snapshot;b.saveMessage=b.persisted?'对齐已保存':'对齐尚未保存';
     }catch(error){b.saveMessage=error.message;}
     if(this.backdrop===b)this.renderBackdropPanel();
   }
@@ -312,7 +312,7 @@ export class SceneView {
   adjustBackdrop(change) {
     const b = this.backdrop;
     if (!b||b.paintMesh) return;
-    b.touched=true;b.persisted=false;b.saveMessage='Unsaved alignment';
+    b.touched=true;b.persisted=false;b.saveMessage='对齐尚未保存';
     if (change === null) b.adjust = { dx: 0, dy: 0, scale: 1, pitch: 0 };
     else {
       b.adjust.dx += change.dx ?? 0;
@@ -353,15 +353,13 @@ export class SceneView {
     }
     const b=this.backdrop,adj=b.adjust;
     const moved = adj.dx || adj.dy || adj.scale !== 1 || adj.pitch;
-    panel.innerHTML = `<span title="This map is drawn in game as a painted picture. Line it up with the room: tick Outline and move the painting until the room's edges sit on the painted walls and floor. Shift-click for fine steps. Use Save alignment to keep these settings across editor sessions and browsers. These settings only affect the preview.">Painting</span>
-      <button data-a="left" title="Move left">◀</button><button data-a="right" title="Move right">▶</button>
-      <button data-a="up" title="Move up">▲</button><button data-a="down" title="Move down">▼</button>
-      <button data-a="smaller" title="Smaller">−</button><button data-a="bigger" title="Bigger">+</button>
-      <button data-a="tiltDown" title="Tilt flatter">⤓</button><button data-a="tiltUp" title="Tilt steeper">⤒</button>
-      <button data-a="outline" class="${this.backdrop.showOutline ? 'on' : ''}" title="Draw the room's edges over the painting">Outline</button>
-      <button data-a="view" title="Back to the painting's view">View</button>
-      <button data-a="save" title="Save preview alignment with the editor settings">Save alignment</button><span class="alignment-status" role="status">${b.saveMessage??(b.persisted?'Alignment saved':'')}</span>
-      ${moved ? '<button data-a="reset" title="Back to the automatic fit">Reset</button>' : ''}`;
+    panel.innerHTML = `<span class="backdrop-title" title="地图在游戏内以绘制画面呈现。勾选“描边”后移动背景，使房间边缘与画面中的墙面、地板对齐；按住 Shift 可微调。保存对齐后设置会跨编辑器会话和浏览器保留，只影响预览。">背景对齐</span>
+      <span class="backdrop-group"><button data-a="left" title="向左移动">◀</button><button data-a="right" title="向右移动">▶</button><button data-a="up" title="向上移动">▲</button><button data-a="down" title="向下移动">▼</button></span>
+      <span class="backdrop-group"><button data-a="smaller" title="缩小">−</button><button data-a="bigger" title="放大">+</button><button data-a="tiltDown" title="更平缓">⤓</button><button data-a="tiltUp" title="更陡">⤒</button></span>
+      <button data-a="outline" class="${this.backdrop.showOutline ? 'on' : ''}" title="在背景画面上显示房间边缘">描边</button>
+      <button data-a="view" title="回到背景画面的原始视角">视角</button>
+      <button data-a="save" title="将预览对齐设置保存到编辑器配置">保存对齐</button><span class="alignment-status" role="status">${b.saveMessage??(b.persisted?'对齐已保存':'')}</span>
+      ${moved ? '<button data-a="reset" title="恢复自动适配">重置</button>' : ''}`;
   }
 
   /** True when the camera looks from the backdrop's own angle (the picture lines up). */

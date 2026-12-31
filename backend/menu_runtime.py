@@ -283,11 +283,41 @@ def bundle():
  if manifest.get('format')!='tor-editor-menu-runtime' or manifest.get('version')!=1:
   raise ValueError('The bundled menu mod is missing or changed; reinstall the editor update')
  return manifest
+
+# A patched/community executable cannot be validated from a .bak beside it:
+# the active binary is what loads the runtime, so only its own digest counts.
+_EXE_HASH_CACHE = {}
+
+def game_executable_hash(config):
+ """Actual SHA-256 of the active game executable (cached until it changes)."""
+ exe=game_root(config)/'Tactics Ogre Reborn.exe'
+ if not exe.is_file():return None
+ stat=exe.stat()
+ stamp=(str(exe.resolve()),stat.st_size,stat.st_mtime_ns)
+ cached=_EXE_HASH_CACHE.get(stamp)
+ if cached is not None:return cached
+ result=sha(exe.read_bytes())
+ if len(_EXE_HASH_CACHE)>8:_EXE_HASH_CACHE.clear()
+ _EXE_HASH_CACHE[stamp]=result
+ return result
+
+# Older editor Rush loader found beside a portable copy; exact hash only.
+LEGACY_EDITOR_LOADERS = (
+ 'a724e45d5ce58efb84305e8f863bab494e3d06a94bb6d7ac641686ac633178e4',
+)
+
+def is_steam_108(executable_hash):
+ """Whether this exact executable is a supported 1.0.8.0 build (official or
+ an explicitly whitelisted compatible copy)."""
+ if executable_hash==battle_encounters.STEAM_HASH:return True
+ profile=bundle().get('compatibleExecutables',{}).get(executable_hash)
+ return bool(profile and profile.get('steam108'))
+
 def editor_loader_hashes():
  # Every loader this editor bundles or bundled before; the editor may replace any of them.
  manifest=bundle()
  profiles=(*manifest.get('compatibleExecutables',{}).values(),*manifest.get('pspLegacyLoaders',{}).values())
- return (manifest['dllSHA256'],*(p['dllSHA256'] for p in profiles),class_change.recipe()['dllSHA256'],*weapon_mods.loader_hashes(),*manifest.get('replaces',[]))
+ return (manifest['dllSHA256'],*(p['dllSHA256'] for p in profiles),class_change.recipe()['dllSHA256'],*weapon_mods.loader_hashes(),*manifest.get('replaces',[]),*LEGACY_EDITOR_LOADERS)
 def unrecorded(config):
  """Runtime files an earlier editor install left with no receipt here: a new editor
  folder, or a projects folder copied without its hidden state file. Only when
@@ -373,23 +403,23 @@ def ini(value):
 def select_loader(value,executable_hash,sets=False):
  root=Path(__file__).resolve().parents[1]/'tools/menu_mods'
  manifest=bundle()
- if value['liftThrow'] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value['liftThrow'] and not is_steam_108(executable_hash):
   raise ValueError('Lift and Throw requires Steam 1.0.8.0')
- if value[psp_sprites.KEY] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value[psp_sprites.KEY] and not is_steam_108(executable_hash):
   raise ValueError('Retro Sprite Mod requires Steam 1.0.8.0')
- rush_mode.validate(value,executable_hash==battle_encounters.STEAM_HASH)
+ rush_mode.validate(value,is_steam_108(executable_hash))
  if value[multiplayer.KEY]:
-  if executable_hash!=battle_encounters.STEAM_HASH:raise ValueError('Local multiplayer requires Steam 1.0.8.0')
+  if not is_steam_108(executable_hash):raise ValueError('Local multiplayer requires Steam 1.0.8.0')
   if value[versus.MOD_KEY]:raise ValueError('Turn off AI Versus Mode to play local multiplayer')
- if (value[psp_action_skills.KEY] or value[psp_resource_skills.KEY] or psp_ranked_skills.enabled(value)) and executable_hash!=battle_encounters.STEAM_HASH:
+ if (value[psp_action_skills.KEY] or value[psp_resource_skills.KEY] or psp_ranked_skills.enabled(value)) and not is_steam_108(executable_hash):
   raise ValueError('Experimental PSP skills require Steam 1.0.8.0')
- if value[rivals.KEY] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value[rivals.KEY] and not is_steam_108(executable_hash):
   raise ValueError('Rivals of Valeria requires Steam 1.0.8.0')
- if value['classLevels'] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value['classLevels'] and not is_steam_108(executable_hash):
   raise ValueError('Class levels require Steam 1.0.8.0')
- if value[random_encounters.KEY] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value[random_encounters.KEY] and not is_steam_108(executable_hash):
   raise ValueError('PSP random battles require Steam 1.0.8.0')
- if value[battle_encounters.KEY] and executable_hash!=battle_encounters.STEAM_HASH:
+ if value[battle_encounters.KEY] and not is_steam_108(executable_hash):
   raise ValueError('The expanded battle limit and its encounters require Steam 1.0.8.0')
  if executable_hash!=manifest['executableSHA256']:
   profile=manifest.get('compatibleExecutables',{}).get(executable_hash)
@@ -436,8 +466,7 @@ def custom_icon_ini(enabled):
  return b'\r\n[CustomIcons]\r\nEnabled=1\r\n' if enabled else b''
 
 def battle_capacity_supported(config):
- exe=game_root(config)/'Tactics Ogre Reborn.exe'
- return exe.is_file() and sha(exe.read_bytes())==battle_encounters.STEAM_HASH
+ return is_steam_108(game_executable_hash(config))
 
 def validate_world_event_expansion(config,project,value):
  if value[world_map.EXPANSION]:
@@ -554,17 +583,17 @@ def prepare(config,value,project=None,class_payload=None,custom_icons=False,read
  if active or class_payload or encounters:
   exe=game_root(config)/'Tactics Ogre Reborn.exe'
   if not exe.is_file():raise ValueError('The selected game folder is missing Tactics Ogre Reborn.exe')
-  executable_hash=sha(exe.read_bytes())
+  executable_hash=game_executable_hash(config)
   expanded_routes=any(fight['node']>=64 for fight in encounters.values())
-  if any('completionFlag' in fight for fight in encounters.values()) and executable_hash!=battle_encounters.STEAM_HASH:
+  if any('completionFlag' in fight for fight in encounters.values()) and not is_steam_108(executable_hash):
    raise ValueError('One-time world map battles require Steam 1.0.8.0.')
-  if expanded_routes and executable_hash!=battle_encounters.STEAM_HASH:
+  if expanded_routes and not is_steam_108(executable_hash):
    raise ValueError('The expanded world-map road network requires the supported Steam executable.')
-  if people and executable_hash!=battle_encounters.STEAM_HASH:raise ValueError('Warren Report People entries for project characters require Steam 1.0.8.0')
+  if people and not is_steam_108(executable_hash):raise ValueError('Warren Report People entries for project characters require Steam 1.0.8.0')
   if action_skills_pilot and not v[psp_action_skills.KEY]:
-   if executable_hash!=battle_encounters.STEAM_HASH:raise ValueError('The PSP action skill test requires Steam 1.0.8.0')
+   if not is_steam_108(executable_hash):raise ValueError('The PSP action skill test requires Steam 1.0.8.0')
    sections+=b'\r\n[PSPActionSkills]\r\nEnabled=1\r\n'
-  if encounters and executable_hash==battle_encounters.STEAM_HASH:
+  if encounters and is_steam_108(executable_hash):
    active=True
    sections+=b'\r\n[WorldMapBattles]\r\n'
    if expanded_routes:
@@ -574,9 +603,9 @@ def prepare(config,value,project=None,class_payload=None,custom_icons=False,read
     if 'completionFlag' in fight:
      sections+=f"ClearFlag{i}={fight['completionFlag']}\r\n".encode('ascii')
   if pilot:
-   sections+=versus.pilot_ini(meta,executable_hash==battle_encounters.STEAM_HASH,v[battle_encounters.KEY],queue_key)
+   sections+=versus.pilot_ini(meta,is_steam_108(executable_hash),v[battle_encounters.KEY],queue_key)
  if v[psp_sprites.KEY]:
-  if executable_hash!=battle_encounters.STEAM_HASH:raise ValueError('Retro Sprite Mod requires Steam 1.0.8.0')
+  if not is_steam_108(executable_hash):raise ValueError('Retro Sprite Mod requires Steam 1.0.8.0')
   sections+=b'\r\n[PSPSpriteFilter]\r\nEnabled=1\r\n'
  if active and not class_payload:
   desired.update({'dinput8.dll':select_loader(v,executable_hash,advanced),'menu-mods.ini':ini(v)+sections})

@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TO:R Editor</title>
+  <title>TO:R 编辑器 · 测试版</title>
   <script>
     (() => { try { document.documentElement.dataset.theme = localStorage.getItem('tor-editor:theme') === 'dark' ? 'dark' : 'light'; } catch { document.documentElement.dataset.theme = 'light'; } })();
   </script>
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/workbench.css">
 </head>
 <body>
   <div class="app-shell">
@@ -16,17 +17,19 @@
         <span class="brand-mark" aria-hidden="true"><canvas id="brand-sprite" width="60" height="100"></canvas></span>
         <span class="brand-text">
           <span class="brand-name">TO:R Editor</span>
-          <span class="brand-tag">Tactics Ogre: Reborn</span>
+          <span class="brand-tag">测试版 Test Build</span>
         </span>
       </div>
       <nav class="modes" id="modes" aria-label="Editor modes">
-      <button type="button" data-mode="battles" class="on" title="Battles"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l6-6M20 4l-7 7M20 4h-3M20 4v3M4 14v5h5M4 9l8 8M20 15l-4-4"/></svg><span class="nav-label">Battles</span></button>
-      <button type="button" data-mode="cutscenes" title="Cutscenes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><span class="nav-label">Cutscenes</span></button>
-      <button type="button" data-mode="maps" title="Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="nav-label">Maps</span></button>
-      <button type="button" data-mode="data" title="Stats &amp; Values"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-label">Stats &amp; Values</span></button>
+      <button type="button" data-mode="battles" class="on" title="战役关卡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l6-6M20 4l-7 7M20 4h-3M20 4v3M4 14v5h5M4 9l8 8M20 15l-4-4"/></svg><span class="nav-label">战役关卡</span></button>
+      <button type="button" data-mode="cutscenes" title="过场动画"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><span class="nav-label">过场动画</span></button>
+      <button type="button" data-mode="maps" title="地图编辑"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span class="nav-label">地图</span></button>
+      <button type="button" id="world-map-nav" title="世界地图编辑" aria-haspopup="dialog" aria-controls="world-map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.2 3.2 14.8 0 18M12 3c-3.2 3.2-3.2 14.8 0 18"/><path d="M5.5 7.5l4 1.3 1.5 3.2-2.3 2.2-.9 3.6M15 4.8l.5 3 2.2 1.2-.8 2.6-2.7.8-1.7 2.9 1.3 2.8"/></svg><span class="nav-label">世界地图</span></button>
+      <button type="button" data-mode="data" title="数值与数据"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span class="nav-label">数值与数据</span></button>
+      <button type="button" data-mode="art" title="美术资源"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span class="nav-label">美术资源</span></button>
       </nav>
       <div class="app-nav-foot">
-      <button id="integrated-mods-btn" type="button" data-mode="mods" title="Integrated Mods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a2 2 0 0 1 4 0v1h3a2 2 0 0 1 2 2v3h1a2 2 0 0 1 0 4h-1v3a2 2 0 0 1-2 2h-3v1a2 2 0 0 1-4 0v-1H7a2 2 0 0 1-2-2v-3H4a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2h3z"/></svg><span class="nav-label">Integrated Mods</span></button>
+      <button id="integrated-mods-btn" type="button" data-mode="mods" title="集成模组"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a2 2 0 0 1 4 0v1h3a2 2 0 0 1 2 2v3h1a2 2 0 0 1 0 4h-1v3a2 2 0 0 1-2 2h-3v1a2 2 0 0 1-4 0v-1H7a2 2 0 0 1-2-2v-3H4a2 2 0 0 1 0-4h1V6a2 2 0 0 1 2-2h3z"/></svg><span class="nav-label">集成模组</span></button>
       </div>
     </aside>
     <div class="app-column">
@@ -51,16 +54,19 @@
                 <button role="menuitem" data-act="save">Save project</button>
                 <button role="menuitem" data-act="saveas">Save project as…</button>
                 <button role="menuitem" data-act="merge" disabled>Merge Projects…</button>
+                <button role="menuitem" data-act="export-share">导出分享包…</button>
+                <button role="menuitem" data-act="import-share">导入分享包…</button>
                 <button role="menuitem" data-act="load">Load project…</button>
+                <button role="menuitem" data-act="preview-apply">预览应用变更…</button>
                 <button role="menuitem" data-act="apply">Apply project to the game…</button>
                 <hr>
-                <button role="menuitem" id="art-open">Art importer/exporter…</button>
-                <button role="menuitem" id="save-editor-open">Save Editor…</button>
+                <button role="menuitem" id="save-editor-open">存档编辑器…</button>
                 <hr>
                 <button role="menuitem" data-act="restore" title="Put back every original file the editor has changed">Restore originals…</button>
               </div>
             </div>
             <button id="save" class="primary" title="Save (Ctrl+S)" data-i18n-dynamic disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg><span>Saved</span></button>
+            <button id="agent-btn" class="ghost" type="button" aria-controls="agent-page" aria-expanded="false" title="AI 助手"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8L21.5 18l-1.8.7L19 20.5l-.7-1.8L16.5 18l1.8-1.2z"/></svg><span>AI 助手</span></button>
             <button id="versus-btn" class="ghost" type="button" aria-haspopup="dialog" aria-controls="versus"
               title="Enable Versus Mode in Integrated Mods and save the project." disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l6-6M20 4l-7 7M20 4h-3M20 4v3M4 14v5h5M4 9l8 8M20 15l-4-4"/></svg><span>Versus</span></button>
             <div class="settings">
@@ -93,6 +99,16 @@
                   <span class="setting">Save folder</span>
                   <p class="hint">Where the save editor, Rivals and Versus read your saves. Automatic looks in Documents\My Games\Tactics Ogre Reborn.</p>
                 </div>
+                <hr class="menu-rule">
+                <div class="setting-block" id="tool-pages-setting">
+                  <span class="setting">独立工具页面</span>
+                  <p class="hint">这些页面共用当前编辑器服务与游戏数据；修改游戏或存档前请先保存项目。</p>
+                  <div class="tool-page-links">
+                    <a href="scene.html" target="_blank" rel="noopener">地图场景查看器 ↗</a>
+                    <a href="sprites.html" target="_blank" rel="noopener">DAT 贴图查看器 ↗</a>
+                    <a href="versus-queue.html" target="_blank" rel="noopener">对战队列 ↗</a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -101,36 +117,60 @@
 
   <dialog id="world-map" class="project-dialog world-map-dialog" aria-labelledby="world-map-title">
     <header class="world-map-header">
-      <h2 id="world-map-title">World Map</h2>
-      <div>
-        <button id="world-map-save" class="primary" type="button" disabled>Save map changes</button>
-        <button id="world-map-close" class="ghost" type="button">Close</button>
+      <div class="wm-heading">
+        <span class="wm-eyebrow">世界地图工作台</span>
+        <div class="wm-heading-row"><h2 id="world-map-title">世界地图</h2><span id="world-map-event-count" class="wm-event-count"></span></div>
+        <p id="world-map-status" class="wm-status" role="status"></p>
+      </div>
+      <div class="wm-head-actions">
+        <button id="world-map-save" class="primary" type="button" disabled>保存地图修改</button>
+        <button id="world-map-close" class="ghost" type="button">关闭</button>
       </div>
     </header>
-    <p id="world-map-status" class="hint" role="status"></p>
     <div id="world-map-content" class="world-map-content" hidden>
       <aside class="world-map-locations">
-        <label for="world-map-search">Locations</label>
-        <input id="world-map-search" type="search" placeholder="Find a location">
-        <div id="world-map-locations" class="world-map-location-list"></div>
-        <div class="world-map-create">
-          <label class="world-map-toggle">
-            <input id="world-map-new-one-time" type="checkbox" aria-label="One-time battle for new event" disabled>
-            One-time battle
-          </label>
-          <button id="world-map-add" class="primary" type="button">Add battle event…</button>
+        <div class="wm-pane-head">
+          <div><h3>地点与战斗节点</h3><p id="world-map-list-count" class="wm-sub"></p></div>
         </div>
-        <span id="world-map-event-count" class="muted"></span>
+        <label class="wm-search"><input id="world-map-search" type="search" placeholder="搜索地点、战斗或编号…" aria-label="搜索地点或战斗"></label>
+        <div class="wm-filters" role="group" aria-label="筛选节点">
+          <button type="button" data-wm-filter="all" class="on">全部</button>
+          <button type="button" data-wm-filter="location">地点</button>
+          <button type="button" data-wm-filter="event">战斗</button>
+        </div>
+        <div id="world-map-locations" class="world-map-location-list"></div>
+        <p class="wm-side-tip">点击地图节点或列表项选中；右侧可编辑并从此节点创建新战斗。</p>
       </aside>
-      <div class="world-map-view">
+      <section class="world-map-view" aria-label="世界地图预览">
+        <div class="wm-map-head">
+          <div class="wm-legend"><span><i class="loc"></i>地点</span><span><i class="builtin"></i>内置战斗</span><span><i class="custom"></i>自定义战斗</span></div>
+          <span class="wm-map-help">拖动标记移动 · 或用“放到地图上”点选新位置</span>
+        </div>
         <div id="world-map-plane" class="world-map-plane">
           <canvas id="world-map-art" width="1600" height="900" aria-hidden="true" hidden></canvas>
           <canvas id="world-map-roads" width="1600" height="900" aria-hidden="true"></canvas>
           <div id="world-map-markers"></div>
         </div>
-        <p class="hint">Drag a marker to move it. Its roads follow.</p>
-      </div>
-      <section id="world-map-details" class="world-map-details" aria-label="Location details"></section>
+      </section>
+      <aside class="world-map-details-pane">
+        <div class="world-map-quick">
+          <div class="wm-quick-info">
+            <span class="wm-quick-label">当前选中</span>
+            <strong id="world-map-selected-name">—</strong>
+            <span id="world-map-selected-kind" class="wm-kind"></span>
+          </div>
+          <button id="world-map-add" class="primary" type="button" disabled>＋ 从此节点创建新战斗</button>
+          <label class="world-map-toggle"><input id="world-map-new-one-time" type="checkbox" aria-label="新战斗为一次性战斗" disabled><span>新战斗为一次性战斗（胜利后关闭）</span></label>
+          <div id="world-map-jump" class="wm-jump-box" hidden>
+            <span class="wm-jump-hint" id="world-map-jump-hint">先点击右上角“保存地图修改”，保存后即可跳转到战斗编辑或地图编辑。</span>
+            <div class="wm-jump-actions">
+              <button type="button" data-wm-jump="battle">→ 跳转到战斗编辑</button>
+              <button type="button" data-wm-jump="map">→ 跳转到地图编辑</button>
+            </div>
+          </div>
+        </div>
+        <section id="world-map-details" class="world-map-details" aria-label="节点详情"></section>
+      </aside>
     </div>
   </dialog>
   <dialog id="unit-roster-dialog" class="roster-dialog" aria-labelledby="roster-dialog-title">
@@ -174,7 +214,7 @@
     <div id="versus-setup" hidden>
     <div class="versus-options">
       <label>Arena <select id="versus-arena"></select></label>
-      <label>Team size <select id="versus-size"><option value="3">3 vs 3</option><option value="6">6 vs 6</option><option value="12" selected>12 vs 12</option><option value="24">24 vs 24</option></select></label>
+      <label>Team size <select id="versus-size"><option value="3">3 vs 3</option><option value="6">6 vs 6</option><option value="12" selected>12 vs 12</option><option value="24">24 vs 24</option><option value="30">30 vs 30</option></select></label>
       <button id="versus-random-teams" type="button" disabled>Assign random teams</button>
       <label title="Dim the spectator's reserved tile in the formation preview."><input type="checkbox" id="versus-hide-spectator" checked> Dim spectator in preview</label>
       <label title="Leave a fighter's cursed snapshot weapon slot empty for this fight. Your save keeps its equipment."><input type="checkbox" id="versus-omit-snapshots"> Leave snapshot weapons unequipped</label>
@@ -223,7 +263,7 @@
   <main class="layout" id="battles-layout">
     <aside class="sidebar">
       <div class="sidebar-head">
-        <h2>Battles <span id="battle-count" class="count"></span></h2>
+        <h2>战役关卡 <span id="battle-count" class="count"></span></h2>
         <input id="search" type="search" placeholder="Search name, file, unit…">
       </div>
       <div id="battle-list" class="battle-list"></div>
@@ -235,8 +275,8 @@
           <h1 id="battle-title">Loading…</h1>
           <button id="rename" class="icon" title="Name this battle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.5-1 10-10-3.5-3.5-10 10zM14 6.5l3.5 3.5"/></svg></button>
           <span id="battle-meta" class="meta"></span>
-          <button id="battle-conditions" type="button">Pre-battle conditions…</button>
-          <button id="battle-dialogue" class="scene-battle-link" type="button" hidden title="Open the cutscene linked to this battle use">Open cutscene →</button>
+          <button id="battle-conditions" type="button">战前条件</button>
+          <button id="battle-dialogue" class="scene-battle-link" type="button" hidden title="打开关联的过场动画">过场 →</button>
         </div>
         <div class="roster-summary">
           <span>单位</span><span id="roster-count" class="count"></span>
@@ -244,38 +284,40 @@
         </div>
         <div class="map-controls toolbar">
           <div class="toolbar-group">
-            <span class="toolbar-label">Map</span>
-            <label class="map-pick" id="battle-context-picker" hidden>Battle use <select id="battle-context" aria-label="Recorded battle use"></select></label>
-            <label class="map-pick"><select id="map-select" aria-label="Map"></select></label>
-            <button id="map-reset" type="button" disabled>Use recorded map</button>
-            <button id="map-legacy" type="button" hidden>Use previous map choice</button>
+            <span class="toolbar-label">地图</span>
+            <label class="map-pick" id="battle-context-picker" hidden>关卡场景 <select id="battle-context" aria-label="已记录的关卡场景"></select></label>
+            <label class="map-pick"><select id="map-select" aria-label="地图"></select></label>
+            <button id="map-reset" type="button" disabled>恢复已记录地图</button>
+            <button id="map-legacy" type="button" hidden>使用上次地图选择</button>
           </div>
           <div class="toolbar-group">
-            <span class="toolbar-label">View</span>
-            <div class="seg" id="view-mode" title="3D map uses the game's own map model and textures">
-              <button data-view="3d" class="on">3D map</button>
-              <button data-view="2d">2D grid</button>
+            <span class="toolbar-label">视图</span>
+            <div class="seg" id="view-mode" title="3D 地图使用游戏原生地图模型与贴图">
+              <button data-view="3d" class="on">3D 地图</button>
+              <button data-view="2d">2D 网格</button>
             </div>
             <div class="seg">
-              <button id="rot-left" title="Rotate left (Q)">⟲</button>
-              <button id="fit" title="Fit map to view">Fit</button>
-              <button id="rot-right" title="Rotate right (E)">⟳</button>
+              <button id="rot-left" title="向左旋转 (Q)">⟲</button>
+              <button id="fit" title="让地图适应窗口">适应窗口</button>
+              <button id="rot-right" title="向右旋转 (E)">⟳</button>
             </div>
           </div>
-          <div class="toolbar-group toolbar-toggles">
-            <span class="toolbar-label">Display</span>
-            <select id="color-mode" class="only-2d" title="Tile colouring">
-              <option value="height">Colour: height</option>
-              <option value="surface">Colour: surface code</option>
-            </select>
-            <label class="toggle only-2d"><input id="toggle-heights" type="checkbox"> Heights</label>
-            <label class="toggle only-2d"><input id="toggle-ontop" type="checkbox" checked> Units on top</label>
-            <label class="toggle only-3d" title="Draw units with their in-game sprites (off: plain tokens)"><input id="toggle-sprites" type="checkbox" checked> Sprites</label>
-            <label class="toggle" title="Outline the player deployment area in green and fixed friendly starts in cyan."><input id="toggle-start-tiles" type="checkbox" checked> Starting tiles</label>
-            <label class="toggle" title="Show buried treasure on the recorded battle map with gold tile outlines."><input id="toggle-treasures" type="checkbox"> Treasures</label>
-            <label class="toggle only-3d" title="Animate units walking in place using their original sprite frames"><input id="toggle-unit-walking" type="checkbox" checked> Walking</label>
-            <label class="toggle only-3d" title="Hide overhead unit markers and the coloured circles at their feet"><input id="toggle-unit-icons" type="checkbox"> Hide icons</label>
-          </div>
+          <details id="display-options" class="toolbar-group display-options">
+            <summary>显示选项</summary>
+            <div class="toolbar-toggles display-options-pop">
+              <select id="color-mode" class="only-2d" title="地块着色方式">
+                <option value="height">按高度着色</option>
+                <option value="surface">按地表代码着色</option>
+              </select>
+              <label class="toggle only-2d"><input id="toggle-heights" type="checkbox"> 显示高度</label>
+              <label class="toggle only-2d"><input id="toggle-ontop" type="checkbox" checked> 单位置顶</label>
+              <label class="toggle only-3d" title="用游戏内精灵图绘制单位（关闭则显示普通标记）"><input id="toggle-sprites" type="checkbox" checked> 显示精灵图</label>
+              <label class="toggle" title="用绿色标出玩家部署区，用青色标出固定友方起点。"><input id="toggle-start-tiles" type="checkbox" checked> 显示起始地块</label>
+              <label class="toggle" title="在已记录的关卡地图上以金色轮廓标出埋藏的宝藏。"><input id="toggle-treasures" type="checkbox"> 显示宝藏</label>
+              <label class="toggle only-3d" title="使用原生精灵帧播放单位待机行走动画"><input id="toggle-unit-walking" type="checkbox" checked> 单位行走动画</label>
+              <label class="toggle only-3d" title="隐藏单位头顶标记与脚下彩色圆环"><input id="toggle-unit-icons" type="checkbox"> 隐藏单位标记</label>
+            </div>
+          </details>
         </div>
         <p id="battle-mapping-note" class="mapping-note" hidden></p>
         <div id="deployment-panel"></div>
@@ -287,7 +329,8 @@
           <canvas id="map3d-gl"></canvas>
           <canvas id="map3d-overlay"></canvas>
         </div>
-        <div id="hover-info" class="hover-info">Hover a tile or unit · drag units to move · scroll to zoom · drag to pan</div>
+        <button id="map-fullscreen" class="map-fullscreen-btn" type="button" title="全屏预览 (F11)" aria-label="全屏预览" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span>全屏预览</span></button>
+        <div id="hover-info" class="hover-info">悬停查看地块或单位 · 拖动单位移动 · 滚轮缩放 · 拖动平移</div>
       </div>
     </section>
     <aside id="inspector" class="inspector"></aside>
@@ -374,11 +417,162 @@
 
   <main class="layout" id="data-layout" hidden></main>
   <main class="layout" id="maps-layout" hidden></main>
+  <main class="layout" id="art-layout" hidden></main>
   </div>
 
       <footer class="statusbar"><span id="status">Starting…</span></footer>
     </div>
   </div>
+  <dialog id="agent-settings-dialog" class="project-dialog agent-settings-dialog" aria-labelledby="agent-settings-title" translate="no">
+    <form id="agent-settings-form" novalidate>
+      <header class="agent-settings-head">
+        <div>
+          <h2 id="agent-settings-title">AI 助手 API 设置</h2>
+          <p class="hint">调用兼容 OpenAI Chat Completions 的自定义 API。API Key 只保存在本机 editor/agent-config.json，浏览器不会读取明文。</p>
+        </div>
+      </header>
+      <div class="agent-settings-body">
+        <section class="agent-settings-section">
+          <div class="agent-settings-section-title">接口与模型</div>
+          <div class="agent-settings-grid two">
+            <label class="field"><span class="field-label">API Base URL</span><input id="agent-base-url" type="url" placeholder="https://api.openai.com/v1" autocomplete="off"></label>
+            <label class="field"><span class="field-label">Chat Path</span><input id="agent-api-path" type="text" placeholder="/chat/completions" autocomplete="off"></label>
+          </div>
+          <label class="field"><span class="field-label">模型名称</span><input id="agent-model" type="text" placeholder="例如 gpt-4.1 / deepseek-chat / auto/deepseek-v4.1-flash" autocomplete="off"></label>
+          <label class="field"><span class="field-label">API Key</span><input id="agent-api-key" type="password" autocomplete="new-password" placeholder="输入 API Key（本地模型可留空）"><small id="agent-key-hint" class="hint"></small></label>
+        </section>
+        <section class="agent-settings-section">
+          <div class="agent-settings-section-title">生成参数</div>
+          <div class="agent-settings-grid two">
+            <label class="field"><span class="field-label">Temperature（0–2）</span><input id="agent-temperature" type="number" min="0" max="2" step="0.1" value="0.2"></label>
+            <label class="field"><span class="field-label">思考等级</span><select id="agent-reasoning"><option value="">默认（不发送 reasoning_effort）</option><option value="minimal">minimal</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
+          </div>
+          <div class="agent-settings-grid two">
+            <label class="field"><span class="field-label">上下文大小（tokens）</span><input id="agent-context-size" type="number" min="1024" max="2000000" step="1024" value="1000000"><small class="hint">默认 1,000,000，用于裁剪对话历史。</small></label>
+            <label class="field"><span class="field-label">最大输出（tokens）</span><input id="agent-max-tokens" type="number" min="0" max="200000" step="1" value="131072"><small class="hint">默认 131,072（128K）；0 = 不发送该参数。</small></label>
+          </div>
+          <label class="field"><span class="field-label">最大输出参数名</span><select id="agent-max-tokens-field"><option value="max_tokens">max_tokens（常见）</option><option value="max_completion_tokens">max_completion_tokens（部分新模型）</option></select></label>
+          <p class="hint agent-budget-hint">默认预算：上下文 1,000,000 − 最大输出 131,072 − System Prompt − 工具 schema，剩余空间用于对话历史。若模型服务商限制更低，请按该模型实际能力调整。</p>
+        </section>
+        <section class="agent-settings-section">
+          <div class="agent-settings-section-title">高级选项</div>
+          <label class="field"><span class="field-label">额外 Headers（JSON 对象，可选）</span><textarea id="agent-headers" rows="2" placeholder='例如 {"X-Custom-Header":"value"}'></textarea></label>
+          <label class="field"><span class="field-label">额外请求体参数 JSON（可选）</span><textarea id="agent-extra-body" rows="2" placeholder='例如 {"top_p": 0.95} 或 {"thinking": {"type": "enabled"}}'></textarea></label>
+          <label class="field"><span class="field-label">自定义系统提示词（追加，可选）</span><textarea id="agent-custom-prompt" rows="3" placeholder="可选；内置提示词已要求默认使用简体中文回复。此处可追加项目约定或输出要求。"></textarea></label>
+          <label class="check"><input id="agent-clear-key" type="checkbox"> 删除已保存的 API Key</label>
+        </section>
+      </div>
+      <footer class="agent-settings-foot">
+        <div id="agent-test-result" class="agent-test-result" role="status"></div>
+        <div class="pd-actions">
+          <button type="button" id="agent-settings-test" class="ghost">测试连接</button>
+          <button type="button" id="agent-settings-cancel" class="ghost">取消</button>
+          <button type="submit" id="agent-settings-save" class="primary">保存设置</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="agent-history-dialog" class="project-dialog agent-settings-dialog agent-history-dialog" aria-labelledby="agent-history-dialog-title" translate="no">
+    <header class="agent-settings-head">
+      <div>
+        <h2 id="agent-history-dialog-title">历史对话</h2>
+        <p class="hint">选择要恢复的对话，或删除不再需要的历史记录。</p>
+      </div>
+      <form method="dialog"><button class="ghost" type="submit">关闭</button></form>
+    </header>
+    <div class="agent-history-dialog-body">
+      <div id="agent-history-list-mobile" class="agent-history-list" aria-label="历史对话"></div>
+    </div>
+  </dialog>
+  <dialog id="agent-skills-dialog" class="project-dialog agent-settings-dialog agent-skills-dialog" aria-labelledby="agent-skills-dialog-title" translate="no">
+    <header class="agent-settings-head">
+      <div>
+        <h2 id="agent-skills-dialog-title">能力与使用指南</h2>
+        <p class="hint">内置 Skills 与当前可用的 Agent 工具清单；不调用模型也可离线查看。</p>
+      </div>
+      <form method="dialog"><button class="ghost" type="submit">关闭</button></form>
+    </header>
+    <div class="agent-skills-dialog-body">
+      <section>
+        <h3>内置 Skills</h3>
+        <div id="agent-skills-list" class="agent-skills-list"></div>
+      </section>
+      <section>
+        <h3>可用工具</h3>
+        <div id="agent-tools-list" class="agent-tools-list"></div>
+      </section>
+    </div>
+  </dialog>
+  <section id="agent-page" class="agent-page" hidden aria-label="AI 助手" translate="no">
+    <aside class="agent-rail">
+      <div class="agent-rail-brand">
+        <span class="agent-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.7 1.8L21.5 18l-1.8.7L19 20.5l-.7-1.8L16.5 18l1.8-1.2z"/></svg></span>
+        <div><strong>AI 助手</strong><small>TO:R Editor 内置 Agent</small></div>
+      </div>
+      <button id="agent-new-chat" type="button" class="agent-new-chat"><span aria-hidden="true">＋</span> 新建对话</button>
+      <div class="agent-rail-section agent-history-section">
+        <div class="agent-rail-title">历史对话</div>
+        <div id="agent-history-list" class="agent-history-list" aria-label="历史对话"></div>
+      </div>
+      <div class="agent-rail-section">
+        <div class="agent-rail-title">快捷指令</div>
+        <div class="agent-rail-examples">
+          <button type="button" data-agent-example="查看当前关卡单位和站位，检查是否有人站在物件或重叠位置">检查当前关卡单位与站位</button>
+          <button type="button" data-agent-example="读取当前地图 0,0 到 3,3 的地块并总结地形">读取当前地图地块</button>
+          <button type="button" data-agent-example="列出数据表，并说明 class 表有哪些可用字段">查看数据表字段</button>
+          <button type="button" data-agent-example="列出内置的编辑器 Skills，并说明哪些与地图编辑有关">查看可用编辑器 Skills</button>
+        </div>
+      </div>
+      <div class="agent-rail-section agent-rail-guide">
+        <div class="agent-rail-title">工作方式</div>
+        <ul>
+          <li>可读取和修改当前项目中的单位、地图、剧情、数据表与 AI 配置。</li>
+          <li>按需加载内置编辑器 Skills，逐步调用工具并汇报结果。</li>
+          <li>修改默认保留在内存中，需要执行保存才会写入项目。</li>
+          <li>默认使用简体中文回复，并支持 Markdown、表格与代码块。</li>
+        </ul>
+      </div>
+      <div class="agent-rail-foot">
+        <div class="agent-config-card">
+          <div class="agent-config-line">
+            <span id="agent-dot" class="agent-dot" aria-hidden="true"></span>
+            <div class="agent-config-text"><strong id="agent-config-model">读取配置…</strong><small id="agent-config-summary">正在读取 API 配置</small></div>
+          </div>
+          <div id="agent-context-meta" class="agent-config-meta">上下文 1,000,000 · 最大输出 131,072（128K）</div>
+          <button id="agent-settings-open" type="button" class="agent-config-edit">API 设置</button>
+        </div>
+      </div>
+    </aside>
+    <div class="agent-stage">
+      <header class="agent-stage-head">
+        <div class="agent-stage-heading">
+          <button id="agent-close" type="button" class="agent-back-btn" title="返回编辑器"><span aria-hidden="true">←</span> 返回编辑器</button>
+          <div class="agent-stage-title"><strong>AI 助手</strong><small id="agent-project-label">当前项目：未打开</small></div>
+        </div>
+        <div class="agent-stage-actions">
+          <button id="agent-mobile-history" type="button" class="ghost agent-mobile-only" title="查看历史对话">历史</button>
+          <button id="agent-mobile-settings" type="button" class="ghost agent-mobile-only" title="API 设置">设置</button>
+          <button id="agent-skills-open" type="button" class="ghost" title="查看内置 Skills 与可用工具">指南</button>
+          <button id="agent-clear" type="button" class="ghost" title="删除当前对话及其历史记录">删除对话</button>
+        </div>
+      </header>
+      <div id="agent-messages" class="agent-messages" aria-live="polite"></div>
+      <form id="agent-form" class="agent-form">
+        <div class="agent-composer">
+          <textarea id="agent-input" rows="1" placeholder="输入指令，例如：查看当前关卡单位和站位，并检查成员是否重叠……" aria-label="给 AI 助手的指令"></textarea>
+          <div class="agent-composer-foot">
+            <span id="agent-status" class="agent-status" role="status"></span>
+            <span class="agent-key-hint">Enter 发送 · Shift+Enter 换行</span>
+            <div class="agent-form-actions">
+              <button id="agent-stop" type="button" class="ghost" hidden>停止</button>
+              <button id="agent-send" type="submit" class="primary">发送</button>
+            </div>
+          </div>
+        </div>
+        <p class="agent-form-note">AI 的修改只会作用于当前项目；应用到游戏仍需在“文件”菜单中手动确认。</p>
+      </form>
+    </div>
+  </section>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script type="module" src="js/main.js"></script>
 </body>

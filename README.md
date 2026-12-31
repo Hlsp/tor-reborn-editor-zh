@@ -1,12 +1,12 @@
 # TO:R Editor
 
-**December 26, 2026 · Rush Mode**
+**v1.1.0 · 测试版 / Test Build · 2026-12-31**
 
 A free, unofficial Windows editor for Tactics Ogre: Reborn. Edit battles, maps, cutscenes, game data, AI and art, and use Integrated Mods to configure gameplay changes per project.
 
 > **Fork / 二开说明**：本仓库基于上游开源项目 [ztousignant88/tor-reborn-editor](https://github.com/ztousignant88/tor-reborn-editor) 二次开发，由 **Hlsp** 进行中文汉化与前端界面重构。原作者版权与 `LICENSE` 保持不变，本二开版本同样以 **GPL-3.0** 协议发布。上游及第三方组件署名见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
-> 本仓库改动：AI 辅助中文汉化、前端界面重构。游戏本体素材版权归 Square Enix 所有，本仓库不包含任何游戏本体数据。
+> 本仓库改动：AI 辅助中文汉化、前端界面重构，并接入内置 AI 助手（Agent，API 密钥仅存本机、不回传浏览器）。游戏本体素材版权归 Square Enix 所有，本仓库不包含任何游戏本体数据。
 
 ## 版本与运行环境
 
@@ -70,6 +70,11 @@ python serve.py --readonly
 - 改动先落在项目里，不要直接改游戏目录下的原始文件；
 - 加了新物品/职业/技能后，存档请另存手动档位；移除 MOD 后旧存档可能无法正常读取；
 - 更详细的中文说明见压缩包内的 `使用说明.txt`。
+
+## 新手图文教程（PDF）
+
+- [TO-R 编辑器新手图文教程](docs/TO-R编辑器新手图文教程.pdf)：25 张实机截图，从打开项目到应用游戏的完整中文指南。
+- [新手图文教程 · 原版对照](docs/TO-R编辑器新手图文教程-原版对照.pdf)：配套原版界面对照版本。
 
 ## 界面预览
 
@@ -135,29 +140,33 @@ When you add a unit in **Battles**, Save checks that the stage will load enough 
 
 | Where | What you can edit |
 | --- | --- |
-| **Battles** | Formations, units, loadouts, loot, AI, finishers, objectives, and battle rules |
-| **Cutscenes** | Cast, dialogue, movement, commands, linked battle scenes, and after-events |
-| **Maps** | Terrain, elevation, block sides, objects, and the map library |
-| **Stats & Values** | Classes, items, equipment, spells and abilities, character sheets, AI editing, spell and skill sets, crafting, and auto loadouts |
-| **Stats & Values → Others** | Shop inventory, combat formulas, equipment sets, hiring rules, the Warren Report, and other tables |
-| **Integrated Mods** | Rush Mode, Menu Controls, AI Plus, Multiplayer, Versus Mode, Mod Preparation, restored spells and classes, and Hard Mode and Cheat options |
-| **Files** | Projects, project merges, art imports and exports, Save Editor, and restore tools |
+| **战役关卡 / Battles** | Formations, units, loadouts, loot, AI, finishers, objectives, and battle rules |
+| **过场动画 / Cutscenes** | Cast, dialogue, movement, commands, linked battle scenes, and after-events |
+| **地图 / Maps** | Terrain, elevation, block sides, objects, paint/brush tools, library and backdrops |
+| **世界地图 / World Map** | Locations, roads, unlock conditions and custom battle events; jump from a custom event to its battle or map editor after saving |
+| **数值与数据 / Stats & Values** | Classes, items, equipment, spells and abilities, character sheets, AI editing, spell/skill sets, crafting, auto loadouts, and Others tables |
+| **美术资源 / Art Resources** | Browse game art, import/export packages, create characters/classes/skills/items/icons, import PNGs, and view image previews |
+| **集成模组 / Integrated Mods** | Rush Mode, Menu Controls, AI Plus, Multiplayer, Versus Mode, Rivals, Mod Preparation, PSP restoration, and Hard Mode/Cheat options |
+| **文件 / Files** | Projects, project merges, share packages (`导出分享包` / `导入分享包`), Save Editor, and restore originals |
+| **设置 / Settings** | Theme, language, preview options, save folder, and standalone tool pages (map scene viewer, DAT texture viewer, Versus queue) |
 
 **Formulas:** Open **Stats & Values → Others → Formulas** to edit HP Damage, Accuracy, HP Healing, and MP Damage weights. Each profile lists its stock values and the equipment and effect records that currently reference it. Select a record from **Used by** to open it. Save and apply the project to use your changes in game.
 
-**Create a class.** Open **Files → Art importer/exporter → Create new class**. Choose the class whose rules you want to copy, enter the in-game name and description, then choose its artwork. You can keep the base class art, reuse a saved project character, or import body sheets and a portrait. The preview shows the new class number and whether it can share the base class mark. Save the preview to your project, then use **Files → Apply project** to test it. You can edit the class later in **Stats & Values → Classes**.
+**Create a class.** Open **左侧导航 → 美术资源 → 创建新职业…**. Choose the class whose rules you want to copy, enter the in-game name and description, then choose its artwork. You can keep the base class art, reuse a saved project character, or import body sheets and a portrait. The preview shows the new class number and whether it can share the base class mark. Save the preview to your project, then use **文件 → 应用项目到游戏** to test it. You can edit the class later in **数值与数据 → 职业**.
 
-**Create skills, spells, items and equipment.** In **Files → Art importer/exporter**, choose **Create skill or spell** or **Create item or equipment**. Choose an existing entry to copy, enter the in-game name and description, and reuse its icon or import a 64 × 64 PNG. Spell creation can also create a linked spellbook. Equipment copied from a relic inherits the donor's upgrade rules and appears in the Save Editor's relic picker after Apply Project.
+**Create skills, spells, items and equipment.** In **左侧导航 → 美术资源**, choose **创建技能或法术…** or **创建道具或装备…**. Choose an existing entry to copy, enter the in-game name and description, and reuse its icon or import a 64 × 64 PNG. Spell creation can also create a linked spellbook. Equipment copied from a relic inherits the donor's upgrade rules and appears in the Save Editor's relic picker after Apply Project.
 
-**Preview a custom weapon.** Export the base weapon sheet, keep its layout and frame positions, then import your edited PNG. The preview plays the base and new weapon on the same character. Switch directions, pause or step through the attack to check the hand placement. The new weapon uses the donor's timing and projectile settings. Check projectile flight and impact in battle.
+**Preview a custom weapon.** Export the base weapon sheet, keep its layout and frame positions, then import your edited PNG. The preview plays the base and new weapon on the same character. Switch directions, pause and step through the attack to check the hand placement. The new weapon uses the donor's timing and projectile settings. Check projectile flight and impact in battle.
 
-**Import character helpers:** In **Files → Art importer/exporter**, choose **Import character** or **Create an independent character**. Beneath the body sheets, enable **Use my own aura and mask sheets** to supply PNGs at the displayed native sizes. Supplied sheets use their full RGBA channels and appear in the rebuild preview. Export with helper artwork enabled to obtain matching templates.
+**Import character helpers:** In **左侧导航 → 美术资源**, choose **导入角色…** or **创建新角色…**. Beneath the body sheets, enable **Use my own aura and mask sheets** to supply PNGs at the displayed native sizes. Supplied sheets use their full RGBA channels and appear in the rebuild preview. Export with helper artwork enabled to obtain matching templates.
 
-**Add an icon:** Use **Files → Art importer/exporter → Add new icon**. Choose the icon type and a 64 × 64 PNG, preview it, and add it to the project. Select its name in the record's **Custom icon** picker. For an active ability, use its linked effect. Save, then apply the project. Imported icons can be exported as PNGs from the art viewer.
+**Add an icon:** Use **左侧导航 → 美术资源 → 添加新图标…**. Choose the icon type and a 64 × 64 PNG, preview it, and add it to the project. Select its name in the record's **Custom icon** picker. For an active ability, use its linked effect. Save, then apply the project. Imported icons can be exported as PNGs from the art viewer.
 
 **New classes in Change Class:** Make a class with **New class from this one** on a real class such as Cleric or Knight, never an "(unnamed)" row: those have no race permissions. The game only lists classes the player has unlocked and never unlocks a new one, so new classes get **Always available in Change Class** ticked; the editor's game loader then lists them. Apply the project and restart the game.
 
-**Share a project:** Zip the individual folder under `editor/projects` that contains `project.json` and `files`. The recipient extracts that folder under their own `editor/projects`, then loads and applies it. Use **Files → Merge Projects…** to review conflicts before combining edits. Review exported art packages and project files for third-party game assets before sharing them.
+**Share a project:** In the open project choose **Files → Export share package…** to create a `.torpack` file containing the project's changed files, metadata (including integrated mod settings, custom art/class entries and world-map data) and its starting file hashes. Fill in an optional title, author and description. The recipient opens **Files → Import share package…**, selects the `.torpack`, and reviews the import report: the new project is created under their `editor/projects`, conflicts with their current game files are listed, and nothing in the game is changed yet. From the report they can **Open project** or **Install to game…** (the normal Apply dry-run/confirmation and backup flow); existing projects are never overwritten and a name conflict is resolved with a numbered suffix. Share packages reject path traversal, unknown files and checksum mismatches. You can still zip a project folder manually and use **Files → Merge Projects…** to review conflicts before combining edits; review exported art packages and project files for third-party game assets before sharing them.
+
+**Use the built-in Agent:** Click **AI 助手** in the top bar to open a dedicated full-screen Agent page (also reachable at `#agent`), with conversation history, quick prompts, copy buttons and Markdown/table/code-block rendering. Open **API 设置** to enter an OpenAI-compatible Chat Completions endpoint (Base URL, chat path, model, optional API key, optional extra headers JSON, temperature) and use **测试连接** to test unsaved settings. You can also set reasoning effort (`reasoning_effort`), context size used to trim history (default 1,000,000 tokens; reserves the full configured max output plus System Prompt and all tool schemas, and reports infeasible settings before sending), max output tokens (default 131,072 = 128K; `0` omits the parameter; choose `max_tokens` or `max_completion_tokens`), extra request-body JSON for provider-specific fields, and an optional custom system prompt. Replies default to Simplified Chinese and support Markdown. Agent requests use upstream streaming (SSE) and are assembled in the editor, so long reasoning responses keep the connection active instead of sitting silent behind a gateway; the waiting status shows elapsed seconds. Connection failures before a response (for example upstream `Remote end closed connection without response` or `WinError 10054`) are retried automatically (up to three times for connection errors and transient HTTP 429/5xx, with backoff). If a max output above 32,768 is still disconnected, the editor retries with max output capped to 32,768 and tells you when that fallback was used; persistent failures usually mean upstream gateway timeouts/rate limits, so lower max output/context size or switch models. The API key is stored only in `editor/agent-config.json` on this machine and is never sent back to the browser. Conversation history is stored locally in `editor/agent-chats.json`, listed in the Agent page sidebar, and survives editor restarts; new chats keep older conversations until deleted. Built-in editor guidance topics are supplied as Agent skills (`list_editor_skills` / `read_editor_skill` in `web/js/app/agent-knowledge.js`). The Agent has tools to list/open battles, read and update battle units, check unit placements on the selected battle map, list/open maps, read and update map tiles in batches, inspect Stats & Values tables/records, update numeric or localized text fields, list/open cutscenes, open the World Map editor, switch editor modes, undo/redo, and list/create/open/save-as projects (project switches require no unsaved changes and reload the page). Generic UI tools (`ui_snapshot`, `ui_click`, `ui_set_value`) cover panels without dedicated tools such as cutscene dialogue/cast, world-map events and data-panel controls; file uploads/art imports, Apply project, Restore originals and the Save Editor stay manual. **Save project** writes only into the currently open project; Agent never writes directly into the game and does not Apply projects—review with the Apply dry-run preview and use **Files → Apply project to the game** yourself. In `--readonly` mode write tools are rejected. Tool definitions live in `web/js/app/agent.js`.
 
 **Edit a game save:** Open **Files → Save Editor…** and choose a profile and slot. The save editor reads names and art from the installed game. It can edit your army, inventory, campaign records, faction reputation, shop level, and the Auto-battle and Chariot Tarot unlocks. See the [Save Editor guide](docs/Save%20Editor.md) for supported save layouts and backups.
 
@@ -219,9 +228,9 @@ On Steam 1.0.8.0, enable **One-time battle** for either encounter in Hard Mode o
 
 ## World Map
 
-Open a project and choose **Stats & Values → Others → World Map**. Drag a marker to move it and its roads, or select a location to change its name or enter coordinates. Check **One-time battle** before selecting **Add battle event** to make the new encounter clear after its first victory. You can also change this setting in the event's details. Choose a battlefield and set 1–12 player deployment slots. The event copies the template terrain and starting enemies. The event name appears on the linked battle roster, battlefield map and pre-battle cutscene. Save the world map to open those links. On the cutscene link, choose the chapter and use **Add cutscene** to author that chapter's opening scene. Save your cutscene and terrain edits from the main editor. The east and west locations share slots with the two Hard Mode encounters. The southern location is independent.
+Open a project and click **世界地图** in the left navigation. Click any map node or list item to select it, then use the right-hand button **＋ 从此节点创建新战斗** (or **＋ 从此战斗创建后续战斗** on a custom battle node). The first linked event asks to enable **World Map Event Expansion** (39 custom events). New events are placed next to the selected node; if the selected node has no free road slot, the editor automatically connects the road from the nearest available node and explains this in the status line. Enter a name, choose a battlefield template, set 1–12 player deployment slots, and optionally tick **新战斗为一次性战斗**. The node details show its road start, unlock condition, starting area and linked resources. Click **保存地图修改**; after saving, use **→ 跳转到战斗编辑** or **→ 跳转到地图编辑** in the right-hand card to edit the new battle roster or map directly. You can also open **Battle roster / Battlefield map / Pre-battle cutscene** under the event's linked resources after saving. On the cutscene link, choose the chapter and use **Add cutscene** to author that chapter's opening scene. Save your cutscene and terrain edits from the main editor. The east and west locations share slots with the two Hard Mode encounters. The southern location is independent.
 
-**Save map changes** stores the layout in the project. **Apply Project** writes it to your game. Remove an event or restore an original location in World Map, save, and apply again to take the change out of your game.
+**保存地图修改** stores the layout in the project; **应用项目到游戏** writes it to your game. Remove an event or restore an original location in 世界地图, save, and apply again to take the change out of your game.
 
 **Integrated Mods → Mod Preparation → World Map Event Expansion** raises the limit to 39 custom events on Steam 1.0.8.0. World Map offers to enable it when you run out of standard event sites. Each event’s details show its campaign unlock trigger and connecting road separately. The three standard sites unlock with Tynemouth Hill. Each expanded site inherits the unlock flag of its assigned stock location.
 
@@ -299,7 +308,7 @@ The [editor reference](docs/Editor%20reference.md) includes detailed workflows a
 
 Copyright © 2026 TO:R Editor contributors.
 
-TO:R Editor is free and its code is licensed under [GNU GPL version 3](LICENSE). You can use, modify, and redistribute it under that license. Keep the applicable notices, identify your changes when distributing modified versions, and make the corresponding source available when distributing a compiled build. The editor source and [Windows loader source and build instructions](loader-source/README.md) are included here. See [Third-party notices](THIRD-PARTY-NOTICES.md) for the upstream credits and terms.
+TO:R Editor is free and its code is licensed under [GNU GPL version 3](LICENSE). You can use, modify, and redistribute it under that license. Keep the applicable notices, identify your changes when distributing modified versions, and make the corresponding source available when distributing a compiled build. See [Third-party notices](THIRD-PARTY-NOTICES.md) for the upstream credits and terms.
 
 TO:R Editor is an unofficial community project independent of Square Enix. Tactics Ogre: Reborn and its game assets belong to their respective rights holders. The GPL grant applies to the editor code. Integrated Mods can build textures using artwork from your local game installation.
 

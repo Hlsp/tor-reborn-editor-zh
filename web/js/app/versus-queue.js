@@ -99,9 +99,10 @@ async function update(body) {
   message = '';
   render();
   try {
-    if (!state.expanded && state.matches.some(match => match.id === body.id && match.size === 24)) {
+    if (!state.expanded && state.matches.some(match => match.id === body.id && match.size > 12)) {
       if (await requestExpandedBattles()) {
-        message = 'Apply the project and restart the game before queuing a 24 vs 24 fight.';
+        const size = state.matches.find(match => match.id === body.id)?.size || 24;
+        message = `Apply the project and restart the game before queuing a ${size} vs ${size} fight.`;
       }
     } else {
       await request('queue', body);

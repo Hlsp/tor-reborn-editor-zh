@@ -147,7 +147,7 @@ def edits(value):
         if row:
             clean['locations'][key] = row
     for key, settings in events.items():
-        if not isinstance(settings, dict) or settings.keys() - {'position', 'title', 'art', 'arena', 'players', 'markerSource', 'unlock', 'oneTime', 'startingArea'}:
+        if not isinstance(settings, dict) or settings.keys() - {'position', 'title', 'art', 'arena', 'players', 'markerSource', 'unlock', 'oneTime', 'startingArea', 'link'}:
             raise ValueError('Invalid world map battle.')
         arena, players = settings.get('arena'), settings.get('players')
         if type(arena) is not int or arena not in ARENAS or type(players) is not int or not 1 <= players <= 12:
@@ -173,6 +173,20 @@ def edits(value):
             if type(source) is not int or not 1 <= source <= 50:
                 raise ValueError('Choose a location whose marker the battle should use.')
             clean['events'][key]['markerSource'] = source
+        if 'link' in settings:
+            link = settings['link']
+            if not isinstance(link, dict) or set(link) != {'kind', 'id'}:
+                raise ValueError('Choose the location or battle this new road starts from.')
+            kind, ident = link['kind'], link['id']
+            if kind == 'location':
+                if type(ident) is not int or not 1 <= ident <= 50:
+                    raise ValueError('Choose a stock map location to connect the new road to.')
+            elif kind == 'event':
+                if not isinstance(ident, str) or ident not in SLOTS:
+                    raise ValueError('Choose an existing custom battle to connect the new road to.')
+            else:
+                raise ValueError('Choose a stock map location or custom battle to connect the new road to.')
+            clean['events'][key]['link'] = {'kind': kind, 'id': ident}
     return clean
 
 
@@ -209,6 +223,9 @@ def custom(value, editor):
         _, source_map, donor = ARENAS[item['arena']]
         map_file, map_number, map_archive, scene_slot = MAP_IDS[slot]
         recipe = slot_recipe(slot, saved['events'])
+        if item.get('link'):
+            recipe['roadFrom'] = link_source(item['link'], slot, saved['events'])
+            recipe['link'] = item['link']
         result['world-' + slot] = recipe | {
             'title': item['title'], 'description': 'A replayable battle.',
             'position': item['position'], 'sourceMap': source_map, 'sourceMapNumber': item['arena'], 'mapFile': map_file,
@@ -251,6 +268,16 @@ def slot_recipe(slot, active):
     return recipe
 
 
+def link_source(link, slot, active):
+    """Resolve the stock location or custom battle that a new road branches from."""
+    if link['kind'] == 'location':
+        return link['id']
+    parent = link['id']
+    if parent == slot or parent not in active:
+        raise ValueError('This new road needs an existing custom battle as its start.')
+    return slot_recipe(parent, active)['node']
+
+
 def asset_paths(fights):
     return {path for fight in fights.values() for path in (
         encounters.map_path(fight),
@@ -291,8 +318,29 @@ def map_tables(read):
     return nodes, links, points, roads
 
 
+def free_road_directions(read):
+    """How many free overworld navigation cursors each stock location has."""
+    _, system = encounters.archive(read(encounters.SYSTEM))
+    nav = Xlce(system.entry(4))
+    rows = [nav.row(i) for i in range(nav.count)]
+    result = {}
+    for source in range(1, 51):
+        start = next((i for i, row in enumerate(rows) if row[0] == source), None)
+        directions = []
+        if start is not None:
+            for i in range(start, len(rows)):
+                row = rows[i]
+                if i != start and row[0]:
+                    break
+                if row[1] == 0:
+                    directions.append(row[3])
+        result[source] = directions
+    return result
+
+
 def view(read, value, editor, edited_routes=None):
     nodes, links, points, roads = map_tables(read)
+    free_directions = free_road_directions(read)
     edited_nodes = Xlce(encounters.archive(edited_routes)[1].entry(2)) if edited_routes else None
     names = class_text.read_archive(read('localize/LocalizeText_en-us.dat'))
     locations, connections = [], []
@@ -304,7 +352,8 @@ def view(read, value, editor, edited_routes=None):
         key = f'{TEXT_PREFIX}{node:03d}_NAME'
         label = class_text.display(names[key]).replace('\n', ' ') if key in names else f'Location {node}'
         locations.append({'id': node, 'name': label, 'position': coords,
-                          'marker': u16(point, 2), 'rename': key in names})
+                          'marker': u16(point, 2), 'rename': key in names,
+                          'freeRoads': len(free_directions.get(node, []))})
     for i in range(1, roads.count):
         a, b = struct.unpack_from('<HH', roads.row(i))
         if a and b and (a, b) == tuple(links.row(i)[1:3]):
@@ -314,6 +363,10 @@ def view(read, value, editor, edited_routes=None):
     stock_flags = {location['id']: u16(nodes.row(location['id']), 10) for location in locations}
     for key, builtin in SLOTS.items():
         recipe = slot_recipe(key, saved['events'])
+        event = saved['events'].get(key)
+        if event and event.get('link'):
+            recipe['roadFrom'] = link_source(event['link'], key, saved['events'])
+            recipe['link'] = event['link']
         anchor = recipe.get('anchor', encounters.TYNEMOUTH)
         unlock_flag = stock_flags.get(anchor, anchor) if 'anchor' in recipe else encounters.TYNEMOUTH
         slot = {'key': key, 'node': recipe['node'], 'anchor': anchor, 'roster': recipe['path'],
@@ -332,6 +385,8 @@ def view(read, value, editor, edited_routes=None):
             road_source = recipe.get('roadFrom', encounters.TYNEMOUTH)
             if row[5] != road_source:
                 slot['roadSource'] = row[5]
+        if event and event.get('link'):
+            slot['link'] = event['link']
         if 'anchor' in recipe:
             at = struct.unpack_from('<ff', points.row(anchor), 4)
             multiplier = 2 if 'parentSlot' in recipe else 1

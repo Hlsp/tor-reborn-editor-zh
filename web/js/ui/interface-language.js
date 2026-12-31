@@ -5,6 +5,8 @@ const english = 'en-us';
 let current = english;
 let viewer = null;
 let titleSource = null;
+const translationCache = new Map();
+const CACHE_LIMIT = 8000;
 
 function updateTitle() {
   if (titleSource === null) return;
@@ -16,17 +18,30 @@ export function interfaceLanguage() {
   return current;
 }
 
+function zhLookup(source) {
+  let hit = zhCN[source];
+  if (hit !== undefined) return hit;
+  // Dictionary entries use typographic apostrophes while some panels write ASCII ones.
+  if (source.includes('’') || source.includes('‘')) {
+    hit = zhCN[source.replace(/[’‘]/g, "'")]; if (hit !== undefined) return hit;
+  }
+  if (source.includes("'")) {
+    hit = zhCN[source.replace(/'/g, '’')]; if (hit !== undefined) return hit;
+  }
+  return undefined;
+}
+
 /** Exact lookup for one language, before placeholder substitution. */
 function exactLookup(source) {
   const entry = messages.get(source)?.[current];
   if (entry !== undefined) return entry;
-  if (current === 'zh-cn') return zhCN[source];
+  if (current === 'zh-cn') return zhLookup(source);
   return undefined;
 }
 
 /** Pattern translation for sentences that carry numbers or game names. */
 function anchoredLookup(source) {
-  if (current !== 'zh-cn') return undefined;
+  if (current !== 'zh-cn' || !/[A-Za-z]/.test(source)) return undefined;
   for (const [pattern, replacement] of zhPatterns) {
     if (pattern.test(source)) return source.replace(pattern, replacement);
   }
@@ -39,7 +54,7 @@ function anchoredLookup(source) {
  * translating the rest of the text.
  */
 function phraseLookup(source) {
-  if (current !== 'zh-cn') return undefined;
+  if (current !== 'zh-cn' || !/[A-Za-z]/.test(source)) return undefined;
   let text = source;
   for (const [pattern, replacement] of zhPhrases) {
     text = text.replace(pattern, replacement);
@@ -64,7 +79,7 @@ function fullLookup(source) {
     return hit === undefined ? undefined : (phraseLookup(hit) ?? hit);
   }
   for (const [pattern, replacement] of zhPatterns) {
-    if (pattern.source.includes('·') && pattern.test(source)) {
+    if ((pattern.source.includes('·') || /\\u00b7/i.test(pattern.source)) && pattern.test(source)) {
       const hit = source.replace(pattern, replacement);
       return phraseLookup(hit) ?? hit;
     }
@@ -92,12 +107,25 @@ function compositeLookup(source) {
 /** Translate one complete display string. Unknown text is returned as is. */
 export function translateString(text) {
   if (typeof text !== 'string' || !text) return text;
+  const cacheable = current === 'zh-cn' && text.length <= 600;
+  if (cacheable) {
+    const cached = translationCache.get(text);
+    if (cached !== undefined) return cached;
+  }
   const match = /^(\s*)([\s\S]*?)(\s*)$/.exec(text);
   const [, lead, core, trail] = match;
   if (!core) return text;
   const flat = core.replace(/\s+/g, ' ');
-  const translated = exactLookup(core) ?? exactLookup(flat) ?? fullLookup(flat) ?? phraseLookup(flat);
-  return translated === undefined ? text : lead + translated + trail;
+  let translated = exactLookup(core) ?? exactLookup(flat);
+  // Every pattern/phrase rule starts from English text, so skip them entirely
+  // for already-Chinese/numbers/names: this runs on every DOM mutation.
+  if (translated === undefined && /[A-Za-z]/.test(flat)) translated = fullLookup(flat) ?? phraseLookup(flat);
+  const result = translated === undefined ? text : lead + translated + trail;
+  if (cacheable) {
+    if (translationCache.size >= CACHE_LIMIT) translationCache.clear();
+    translationCache.set(text, result);
+  }
+  return result;
 }
 
 export function uiText(message, values = {}) {
@@ -109,7 +137,7 @@ export function uiText(message, values = {}) {
   }
   let text = message.replace(/\{(\w+)\}/g, (token, key) =>
     Object.hasOwn(values, key) ? String(values[key]) : token);
-  if (current === 'zh-cn') {
+  if (current === 'zh-cn' && /[A-Za-z]/.test(text)) {
     const patterned = fullLookup(text) ?? phraseLookup(text);
     if (patterned !== undefined) text = patterned;
   }
@@ -304,7 +332,9 @@ export function bindInterfaceMarkup(root) {
 }
 
 export function setInterfaceLanguage(lang) {
-  current = Object.hasOwn(localeNames, lang) ? lang : english;
+  const next = Object.hasOwn(localeNames, lang) ? lang : english;
+  if (next !== current) translationCache.clear();
+  current = next;
   if (typeof document !== 'undefined') {
     document.documentElement.lang = current;
     if (viewer) retranslate();

@@ -122,16 +122,16 @@ export class MapLibrary {
 
   render(box) {
     const ed = this.ed, map = ed.map;
-    if (!map) { box.innerHTML = '<p class="muted pad">Choose a map.</p>'; return; }
-    if (this.maps === null) { box.innerHTML = '<p class="muted pad">Reading the map library…</p>'; this.refresh(box); return; }
+    if (!map) { box.innerHTML = '<p class="muted pad">请选择地图。</p>'; return; }
+    if (this.maps === null) { box.innerHTML = '<p class="muted pad">正在读取地图库…</p>'; this.refresh(box); return; }
     const dirty = ed.files.get(map.id)?.dirty;
     box.innerHTML = `
       <div class="mp-pal-head">
-        <p class="hint">Saved maps live in the editor's <code>maps</code> folder under their own names, apart from projects and the game. Save the open map here, then place it over any game map later.</p>
-        <label class="field"><span class="field-label">Save ${esc(map.id)}${dirty ? ' (with its unsaved edits)' : ''} as</span><input class="lib-name" type="text" maxlength="60" placeholder="e.g. Harbour town v2"></label>
-        <div class="mp-mode-actions"><button class="lib-save">Save to the library</button></div>
-        ${this.error ? `<p class="hint warn">${esc(this.error)} (restart the editor server to enable the map library)</p>` : ''}
-        <p class="hint">${this.maps.length ? `Placing writes the saved map over <b>${esc(map.id)}</b>, the map open now. Open another map first to place it there.` : 'No saved maps yet.'}</p>
+        <p class="hint">已保存的地图位于编辑器 <code>maps</code> 文件夹中，使用独立名称，与项目和游戏数据分离。可在此保存当前地图，之后将其放置到任意游戏地图上。</p>
+        <label class="field"><span class="field-label">将 ${esc(map.id)}${dirty ? '（含未保存修改）' : ''} 另存为</span><input class="lib-name" type="text" maxlength="60" placeholder="例如：港口城镇 v2"></label>
+        <div class="mp-mode-actions"><button class="lib-save">保存到地图库</button></div>
+        ${this.error ? `<p class="hint warn">${esc(this.error)}（重启编辑器服务器以启用地图库）</p>` : ''}
+        <p class="hint">${this.maps.length ? `放置会覆盖当前打开的 <b>${esc(map.id)}</b>。请先打开另一张地图再放置。` : '尚无已保存地图。'}</p>
       </div>
       <div class="st-list"></div>`;
     const input = box.querySelector('.lib-name');

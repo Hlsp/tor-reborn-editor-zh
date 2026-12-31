@@ -282,10 +282,14 @@ def patch_system(data, fights):
     nav = [navigation.row(i) for i in range(navigation.count)]
     nodes_selected = {fight['node'] for fight in fights}
     for fight in fights:
+        if 'anchor' in fight:
+            node = fight['node']
+            nav.extend(bytes((node if d == 0 else 0, 0, 0, d, 0)) for d in range(4))
+    for fight in fights:
         node, road = fight['node'], fight['road']
         flag = event_unlock_flag(nodes, fight)
         if 'anchor' in fight:
-            source, direction = fight['roadFrom'], fight['direction']
+            source, preferred = fight['roadFrom'], fight.get('direction')
             if (node < nodes.count and any(nodes.row(node))) or (road < roads.count and any(roads.row(road))):
                 raise ValueError(f"{fight['title']} conflicts with a world-map location or road.")
             # The visible name is a 16-bit resource ID. Route and story travel
@@ -293,9 +297,18 @@ def patch_system(data, fights):
             node_changes[node] = struct.pack('<8H', fight['nameId'], node, source << 8, 0,
                                              fight['mapNumber'], flag, fight.get('completionFlag', 97), 0)
             road_changes[road] = struct.pack('<4BH', road, source, node, 0, flag)
-            nav.extend(bytes((node if d == 0 else 0, 0, 0, d, 0)) for d in range(4))
-            connect_cursor(nav, source, node, direction)
-            connect_cursor(nav, node, source, direction ^ 1)
+            tried = [preferred] if preferred is not None else []
+            for direction in dict.fromkeys((*tried, 0, 1, 2, 3)):
+                trial = list(nav)
+                try:
+                    connect_cursor(trial, source, node, direction)
+                    connect_cursor(trial, node, source, direction ^ 1)
+                except ValueError:
+                    continue
+                nav = trial
+                break
+            else:
+                raise ValueError(f"{fight['title']} cannot connect a road at world-map location {source}.")
             continue
         if nodes.row(node) != struct.pack('<8H', 0, node, 0, 0, 0, 0, 0, 0):
             raise ValueError(f"{fight['title']} needs unused world-map location {node}")

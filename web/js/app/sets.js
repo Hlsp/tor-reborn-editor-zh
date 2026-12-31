@@ -13,11 +13,19 @@ import { attachHelp } from './fieldhelp.js';
 import { isSpell } from '../game/tables.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cloneCanvas = (source) => {
+  const copy = document.createElement('canvas');
+  copy.width = source.width;
+  copy.height = source.height;
+  copy.getContext('2d').drawImage(source, 0, 0);
+  copy.style.cssText = source.style.cssText;
+  return copy;
+};
 const NONE = 0xFF;
 const SETS = 64;
 const SPEC = {
-  effect: { entry: 51, rowSize: 64, column: 0, classField: 0x51, title: 'Spell set', what: 'spells', level: 'Auto-loadout level' },
-  skill: { entry: 25, rowSize: 102, column: 0x10, classField: 0x53, title: 'Skill set', what: 'skills', level: 'Learns at level' },
+  effect: { entry: 51, rowSize: 64, column: 0, classField: 0x51, title: '法术组', what: '法术', level: '自动配置等级' },
+  skill: { entry: 25, rowSize: 102, column: 0x10, classField: 0x53, title: '技能组', what: '技能', level: '学习等级' },
 };
 
 export class SetEditor {
@@ -175,7 +183,7 @@ export class SetEditor {
   label(s) {
     if (s >= SETS) return this.expandedSet(s)?.name ?? `${this.spec.title} ${s}`;
     const l = this.labels[s];
-    return l && l !== '<not used>' ? l : `Unused set ${s}`;
+    return l && l !== '<not used>' ? l : `未使用组合 ${s}`;
   }
 
   /** Named classes whose set is s. */
@@ -223,15 +231,53 @@ export class SetEditor {
   }
 
   valueLabel(v) {
-    if (v === NONE) return 'Can’t use';
-    if (v === 0) return this.which === 'skill' ? 'May use if known' : 'Can’t use (0)';
+    if (v === NONE) return '不可使用';
+    if (v === 0) return this.which === 'skill' ? '已知则可用' : '不可使用（0）';
     return `${this.spec.level} ${v}`;
+  }
+
+  /** Up to four representative spell/skill IDs for the list thumbnail. */
+  previewIds(s) {
+    const usable = [], any = [];
+    for (let r = 1; r < this.table.count; r++) {
+      const entries = this.rowNames[r];
+      if (!entries?.length) continue;
+      if (any.length < 4) any.push(entries[0].id);
+      if (this.allows(this.value(r, s)) && usable.length < 4) usable.push(entries[0].id);
+    }
+    return usable.length ? usable : any;
+  }
+
+  fillSetThumb(button, s) {
+    const holder = button.querySelector('.thumb');
+    if (!holder) return;
+    const ids = this.previewIds(s);
+    if (!ids.length) { holder.classList.add('empty'); holder.textContent = '·'; return; }
+    const lang = this.ed.ctx.lang?.() ?? 'en-us';
+    for (const id of ids) {
+      const key = `${lang}:${this.which}:${id}`;
+      const pending = this.ed.thumbs?.get(key) ?? this.ed.picture(this.which, id, false);
+      this.ed.thumbs?.set(key, pending);
+      pending.then(canvas => {
+        if (!canvas || !holder.isConnected) return;
+        holder.append(cloneCanvas(canvas));
+      }).catch(() => {});
+    }
   }
 
   renderList(list, selected, filter, onSelect) {
     this.rowNames = this.readRowNames();
     const q = filter.trim().toLowerCase();
     list.innerHTML = '';
+    const observer = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            this.fillSetThumb(entry.target, Number(entry.target.dataset.index));
+          }
+        }, { root: list, rootMargin: '160px 0px' })
+      : null;
     for (const s of [...Array.from({length: SETS}, (_, i) => i), ...this.expanded.map(row => row.id)]) {
       const classes = this.classesUsing(s);
       const usable = this.usable(s);
@@ -239,14 +285,17 @@ export class SetEditor {
       const names = classes.map((c) => this.className(c));
       if (q && !label.toLowerCase().includes(q) && !names.some((n) => n.toLowerCase().includes(q)) && String(s) !== q) continue;
       const b = document.createElement('button');
-      b.className = `data-item${s === selected ? ' active' : ''}`;
+      b.className = `data-item set-list-item${s === selected ? ' active' : ''}`;
       b.dataset.index = String(s);
       const free = !classes.length && !usable;
-      b.innerHTML = `<span class="thumb"></span><span class="data-name">${esc(label)}${free ? ' <span class="muted">(free)</span>' : ''}${this.columnChanged(s) ? ' <span class="dirty">●</span>' : ''}</span><span class="picker-id">${usable}</span>`;
-      b.title = `${usable} ${this.spec.what} usable${names.length ? ` · used by ${names.join(', ')}` : ''}`;
+      b.innerHTML = `<span class="thumb set-mosaic" aria-hidden="true"></span><span class="data-name">${esc(label)}${free ? ' <span class="muted">（空闲）</span>' : ''}${this.columnChanged(s) ? ' <span class="dirty">●</span>' : ''}</span><span class="picker-id">${usable}</span>`;
+      b.title = `${usable} 个${this.spec.what}可用${names.length ? ` · 使用职业：${names.join('、')}` : ''}`;
       b.onclick = () => onSelect(s);
       list.append(b);
+      if (observer) observer.observe(b); else this.fillSetThumb(b, s);
     }
+    if (this.listObserver) this.listObserver.disconnect();
+    this.listObserver = observer;
     list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -266,35 +315,35 @@ export class SetEditor {
     detail.innerHTML = `
       <div class="data-head"><div>
         <h1>${esc(this.label(s))}</h1>
-        <div class="meta">${this.spec.title} #${s} · ${this.usable(s)} ${this.spec.what} usable · class field +0x${this.spec.classField.toString(16)}</div>
-        <p class="set-classes">Used by: ${classes.length ? classes.map((c) => `<b>${esc(this.className(c))}</b>`).join(', ') : '<span class="muted">no class</span>'}</p>
+        <div class="meta">${this.spec.title} #${s} · ${this.usable(s)} 个${this.spec.what}可用 · 职业字段 +0x${this.spec.classField.toString(16)}</div>
+        <p class="set-classes">使用职业：${classes.length ? classes.map((c) => `<b>${esc(this.className(c))}</b>`).join('、') : '<span class="muted">无</span>'}</p>
         <div class="data-actions">
-          <label class="field"><span class="field-label">Give a class this set</span>
-            <select class="set-class" ${locked ? 'disabled' : ''}>${allClasses.map((c) => `<option value="${c}">${esc(this.className(c))} (now: ${esc(this.label(this.groupFor(c)))})</option>`).join('')}</select></label>
-          <button class="ghost set-assign" ${locked ? 'disabled' : ''}>Use this set</button>
-          <button class="ghost set-copy" ${this.installedExpanded || free === null ? 'disabled' : `title="Copies this set into unused set ${free}"`}>New set from this one</button>
-          ${this.expandedEnabled ? `<button class="ghost set-expand" ${this.nextExpanded() === null ? 'disabled' : ''}>New expanded set from this one</button>` : ''}
-          <button class="ghost set-revert" ${!locked && this.columnChanged(s) ? '' : 'disabled'}>Revert this set</button>
+          <label class="field"><span class="field-label">把此组合分配给职业</span>
+            <select class="set-class" ${locked ? 'disabled' : ''}>${allClasses.map((c) => `<option value="${c}">${esc(this.className(c))}（当前：${esc(this.label(this.groupFor(c)))}）</option>`).join('')}</select></label>
+          <button class="ghost set-assign" ${locked ? 'disabled' : ''}>应用此组合</button>
+          <button class="ghost set-copy" ${this.installedExpanded || free === null ? 'disabled' : `title="将此组合复制到空闲组合 ${free}"`}>以此组合新建</button>
+          ${this.expandedEnabled ? `<button class="ghost set-expand" ${this.nextExpanded() === null ? 'disabled' : ''}>以此组合新建扩展组合</button>` : ''}
+          <button class="ghost set-revert" ${!locked && this.columnChanged(s) ? '' : 'disabled'}>还原此组合</button>
         </div>
-        ${custom ? `<div class="data-actions"><label class="field">Set name <input class="set-name-edit" value="${esc(custom.name)}" maxlength="80" ${locked ? 'disabled' : ''}></label>
-          <button class="ghost set-delete" ${locked ? 'disabled' : ''}>Remove this expanded set</button></div>
-          ${this.installedExpanded ? '' : `<p class="hint">${locked ? 'Enable Mod Preparation to edit and use this expanded set.' : `Removing this set or disabling Mod Preparation restores each class’s original ${this.spec.title.toLowerCase()}.`}</p>`}` : ''}
-        ${this.installedExpanded ? '<p class="hint">Open the project that built these permissions to edit the sets.</p>' : ''}
+        ${custom ? `<div class="data-actions"><label class="field">组合名称 <input class="set-name-edit" value="${esc(custom.name)}" maxlength="80" ${locked ? 'disabled' : ''}></label>
+          <button class="ghost set-delete" ${locked ? 'disabled' : ''}>移除此扩展组合</button></div>
+          ${this.installedExpanded ? '' : `<p class="hint">${locked ? '请启用“模组准备”后再编辑和使用此扩展组合。' : `移除此组合或关闭“模组准备”后，各职业会恢复原本的${this.spec.title}。`}</p>`}` : ''}
+        ${this.installedExpanded ? '<p class="hint">请打开创建这些权限的项目进行编辑。</p>' : ''}
         <div class="data-actions">
-          <input class="set-filter" type="search" placeholder="Find a ${this.which === 'effect' ? 'spell' : 'skill'}…" value="${esc(this.filterText)}">
-          <label class="toggle"><input class="set-usable" type="checkbox" ${this.usableOnly ? 'checked' : ''}> Usable only</label>
+          <input class="set-filter" type="search" placeholder="查找${this.which === 'effect' ? '法术' : '技能'}…" value="${esc(this.filterText)}">
+          <label class="toggle"><input class="set-usable" type="checkbox" ${this.usableOnly ? 'checked' : ''}> 仅显示可用项</label>
         </div>
         <p class="hint">${this.which === 'effect'
-    ? 'These levels set when spells become eligible for automatic spell loadouts, including Fill empty enemy spell slots. Each row is a spell group and can cover several spells.'
-    : 'Which skills a class with this set may use or learn, and at what level.'} Set names come from the classes the game gives them to; a new set is unnamed until a class uses it.</p>
+    ? '这些等级决定法术何时可作为自动配置的候选（包括填充敌方空法术栏位）。每一行代表一个法术组，可同时影响多个法术。'
+    : '决定拥有此技能组的职业可以使用或学习哪些技能，以及学习等级。'} 组合名称来自游戏内使用该组合的职业；新建组合在分配给职业前没有名称。</p>
       </div></div>
       <div class="set-rows"></div>`;
     const rows = detail.querySelector('.set-rows');
-    attachHelp(detail.querySelector('.set-class'), 'Chooses the class that Use this set will assign to this shared list. Assignment affects units of that class; it does not copy the list or increase equipped slots.');
-    attachHelp(detail.querySelector('.set-assign'), 'Assigns the selected class to this shared permission list. Changes to the list affect every class using it.');
-    attachHelp(detail.querySelector('.set-copy'), free === null ? 'No empty unused list was found. Unassigned lists containing data are not automatically treated as free.' : 'Copies this list into an empty unused list so it can be edited independently. Give a class the copied list with Use this set.');
-    attachHelp(detail.querySelector('.set-revert'), 'Restores this list’s permission and level values to the loaded baseline. All classes assigned to the list use those values.');
-    attachHelp(detail.querySelector('.set-usable'), 'Shows only entries allowed by this list. This is a view filter and does not change permissions.');
+    attachHelp(detail.querySelector('.set-class'), '选择“应用此组合”要分配到的职业。分配只影响该职业的单位，不会复制组合或增加可装备栏位。');
+    attachHelp(detail.querySelector('.set-assign'), '把所选职业分配到此共享权限组合；修改组合内容会影响所有使用它的职业。');
+    attachHelp(detail.querySelector('.set-copy'), free === null ? '未找到空闲组合；包含数据的未分配组合不会自动视为空闲。' : '将此组合复制到空闲组合，以便独立编辑；之后可用“应用此组合”分配给职业。');
+    attachHelp(detail.querySelector('.set-revert'), '把此组合的可用权限与等级还原为载入时的基准值；所有使用此组合的职业都会受到影响。');
+    attachHelp(detail.querySelector('.set-usable'), '仅显示当前组合允许的条目；这是显示筛选，不会修改权限。');
     const draw = () => {
       const q = this.filterText.trim().toLowerCase();
       const html = [];
@@ -309,14 +358,32 @@ export class SetEditor {
         html.push(`<label class="set-row"><span class="set-name">${visible.map(entry =>
           `<span class="set-entry"><span class="thumb" data-art="${entry.id}"></span>${esc(entry.name)}</span>`).join('')}${changed}</span><select data-row="${r}" ${locked ? 'disabled' : ''}>${options(v)}</select></label>`);
       }
-      rows.innerHTML = html.join('') || '<p class="muted">Nothing matches.</p>';
-      for(const slot of rows.querySelectorAll('[data-art]')){
-        this.ed.picture(this.which,Number(slot.dataset.art),false).then(c=>{if(c&&slot.isConnected)slot.append(c);});
-      }
+      rows.innerHTML = html.join('') || '<p class="muted">没有匹配项。</p>';
+      const slots = [...rows.querySelectorAll('[data-art]')];
+      const load = slot => {
+        if (slot.dataset.loading) return;
+        slot.dataset.loading = '1';
+        const kind = this.which, id = Number(slot.dataset.art), lang = this.ed.ctx.lang?.() ?? 'en-us';
+        const key = `${lang}:${kind}:${id}`;
+        const pending = this.ed.thumbs?.get(key) ?? this.ed.picture(kind, id, false);
+        this.ed.thumbs?.set(key, pending);
+        pending.then(canvas => { if (canvas && slot.isConnected) slot.append(cloneCanvas(canvas)); }).catch(() => {});
+      };
+      this.detailObserver?.disconnect();
+      if (typeof IntersectionObserver === 'function') {
+        this.detailObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            this.detailObserver.unobserve(entry.target);
+            load(entry.target);
+          }
+        }, { rootMargin: '240px 0px' });
+        for (const slot of slots) this.detailObserver.observe(slot);
+      } else for (const slot of slots) load(slot);
       for (const sel of rows.querySelectorAll('select')) {
         const help = this.which === 'skill'
-          ? 'Sets whether classes using this list may learn/use this skill and at what level. Can’t use blocks it; May use if known does not grant it through an unlock level. Skill restriction groups and equipped-slot limits still apply.'
-          : 'Sets the minimum unit level for automatic spell loadouts. The same value controls class permission for this spell group. Can’t use blocks the group. Spells that share a group use the same setting.';
+          ? '设置使用此组合的职业是否可以学习/使用该技能以及学习等级。“不可使用”会禁止该技能；“已知则可用”不会通过等级解锁直接授予技能。技能限制组与已装备栏位上限仍然生效。'
+          : '设置自动法术配置的最低等级；同一数值也控制该法术组的职业权限。“不可使用”会禁止整个法术组；共享同一组的法术使用相同设置。';
         attachHelp(sel, help);
         attachHelp(sel.closest('.set-row'), help);
         sel.onchange = () => {

@@ -9,6 +9,7 @@
 import { source } from '../game/source.js';
 import { mergeProjects } from './projectmerge.js';
 import { runProjectApply } from './projectapply.js';
+import { exportSharePackage, importSharePackage } from './projectshare.js';
 import { uiText } from '../ui/interface-language.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,17 +46,114 @@ export class Projects {
     const merge = document.querySelector('#files-menu [data-act="merge"]');
     merge.disabled = !info?.projectMergeVersion || !info.project || info.readOnly;
     merge.title = !info?.projectMergeVersion ? 'Restart the editor to merge projects' : !info.project ? 'Open the starting project' : '';
+    const exportShare = document.querySelector('#files-menu [data-act="export-share"]');
+    if (exportShare) {
+      exportShare.disabled = !info?.projectShareVersion || !info.project;
+      exportShare.title = !info?.projectShareVersion ? '重启编辑器后可导出分享包'
+        : !info.project ? '请先打开一个项目' : '将当前项目导出为 .torpack 分享包';
+    }
+    const importShare = document.querySelector('#files-menu [data-act="import-share"]');
+    if (importShare) {
+      importShare.disabled = !info?.projectShareVersion || !!info.readOnly;
+      importShare.title = !info?.projectShareVersion ? '重启编辑器后可导入分享包'
+        : info.readOnly ? '只读模式不能导入分享包' : '导入 .torpack 分享包为新项目';
+    }
   }
 
   async run(act) {
-    if (act !== 'load' && this.ctx.info()?.readOnly) { this.ctx.toast('Read-only mode: start the server without --readonly to change files.', true); return; }
+    if (act !== 'load' && act !== 'export-share' && act !== 'preview-apply' && this.ctx.info()?.readOnly) { this.ctx.toast('Read-only mode: start the server without --readonly to change files.', true); return; }
     if (act === 'new') return this.newProject();
     if (act === 'save') return this.saveProject();
     if (act === 'saveas') return this.saveAs();
     if (act === 'load') return this.load();
     if (act === 'merge') return this.merge();
+    if (act === 'export-share') return this.exportShare();
+    if (act === 'import-share') return this.importShare();
+    if (act === 'preview-apply') return this.previewApply();
     if (act === 'apply') return this.apply();
     if (act === 'restore') return this.ctx.restore();
+  }
+
+  /** Read-only dry-run of Apply, opened from Files; never writes game files. */
+  async previewApply(preselect = null) {
+    let pick = typeof preselect === 'string' && preselect.trim() ? preselect.trim() : null;
+    if (!pick) {
+      pick = await this.pick({
+        title: '预览应用变更（不会修改游戏）', ok: '生成预览',
+        hint: '只读预览：列出正式应用项目时会写入、恢复或更新的文件。不会修改游戏文件。',
+      });
+      if (!pick) return;
+    }
+    this.ctx.setStatus(`正在生成 "${pick}" 的应用预览…`);
+    const request = this.ctx.info().applyProgressVersion ? runProjectApply : body => source.project('apply', body);
+    const plan = await request({ name: pick, dryRun: true, revertOthers: false });
+    if (!plan) { this.ctx.setStatus(`无法生成 "${pick}" 的应用预览。`, true); return; }
+    this.ctx.setStatus(`应用预览已生成（未修改游戏）：${pick}`);
+    this.showApplyPreview(pick, plan);
+  }
+
+  showApplyPreview(pick, plan) {
+    const files = Array.isArray(plan.files) ? plan.files : [];
+    const writes = files.filter((f) => f.status !== 'same');
+    const same = files.length - writes.length;
+    const others = [...new Set([...(plan.others ?? []), ...(plan.classRestore ?? []), ...(plan.weaponRestore ?? []), ...(plan.spellRestore ?? []), ...(plan.levelCapRestore ?? []), ...(plan.aiChoiceRestore ?? []), ...(plan.dorgaluaXLRestore ?? []), ...(plan.genericClassBodiesRestore ?? []), ...(plan.pspSpriteRestore ?? []), ...(plan.encounterRestore ?? []), ...(plan.guestRetreatRestore ?? []), ...(plan.expandedLoadoutRestore ?? []), ...(plan.addonRestore ?? [])])];
+    const runtimeFiles = plan.runtime?.changed ?? [];
+    const section = (title, items, render = (p) => esc(p)) => items.length
+      ? `<section class="apply-preview-section"><h3>${esc(title)}（${items.length}）</h3><ul>${items.slice(0, 120).map((p) => `<li>${render(p)}</li>`).join('')}${items.length > 120 ? `<li>… 另有 ${items.length - 120} 项</li>` : ''}</ul></section>`
+      : '';
+    const notes = [
+      plan.runtime?.adopted?.length ? `将接管旧版菜单加载器：${plan.runtime.adopted.join(', ')}` : '',
+      plan.runtime?.enabled?.length ? `启用运行时功能：${plan.runtime.enabled.join(', ')}` : '',
+      plan.pspSpriteCount ? '将写入复古精灵资源（应用后用 F5 / F6 切换）。' : '',
+      plan.unrecorded ? `检测到未记录的旧加载器：${(plan.unrecorded.loader || []).join(', ') || '存在'}。正式应用前可能需要先还原原始文件。` : '',
+    ].filter(Boolean);
+    const dialog = document.createElement('dialog');
+    dialog.className = 'project-dialog apply-preview-dialog';
+    dialog.innerHTML = `
+      <header class="apply-preview-head">
+        <h2>应用预览：${esc(pick)}</h2>
+        <p class="hint">仅预览，不会修改游戏文件。正式应用请使用“文件 → 应用项目到游戏”。</p>
+      </header>
+      <div class="apply-preview-body">
+        <p class="hint">目标：${esc(this.ctx.info().dataRoot)}</p>
+        <div class="apply-preview-summary">
+          <span class="pd-badge">将写入/更新 ${writes.length} 个文件</span>
+          <span class="pd-badge">已在游戏中 ${same} 个</span>
+          ${others.length ? `<span class="pd-badge">将还原 ${others.length} 个文件</span>` : ''}
+          ${runtimeFiles.length ? `<span class="pd-badge">运行时文件 ${runtimeFiles.length} 个</span>` : ''}
+          ${plan.changed?.length ? `<span class="pd-badge">游戏内已有改动 ${plan.changed.length} 个</span>` : ''}
+        </div>
+        ${notes.length ? `<section class="apply-preview-section"><h3>提示</h3>${notes.map((n) => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
+        ${section('将写入/更新的项目文件', writes.map((f) => f.path))}
+        ${section('将还原为原始版本的文件', others)}
+        ${section('游戏内自上次保存后已变化的文件（正式应用会覆盖）', plan.changed ?? [])}
+        ${section('运行时文件更新', runtimeFiles)}
+        ${section('存档兼容性提示', plan.saveNotes ?? [])}
+        ${section('无法完整检查的存档', plan.skippedSaves ?? [])}
+        ${!writes.length && !others.length && !runtimeFiles.length ? '<section class="apply-preview-section"><p>项目内容已全部在游戏中，没有需要写入或还原的文件。</p></section>' : ''}
+      </div>
+      <footer class="apply-preview-foot">
+        <button type="button" id="apply-preview-close" class="ghost">关闭</button>
+        <button type="button" id="apply-preview-go" class="primary">前往正式应用…</button>
+      </footer>`;
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.querySelector('#apply-preview-close').onclick = () => dialog.close();
+    dialog.querySelector('#apply-preview-go').onclick = () => {
+      dialog.close();
+      void this.apply(pick);
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  async exportShare() {
+    if (!this.open) { this.ctx.toast('请先打开一个项目，再导出分享包。', true); return; }
+    await exportSharePackage(this);
+  }
+
+  async importShare() {
+    if (this.ctx.info()?.readOnly) { this.ctx.toast('只读模式下不能导入分享包。', true); return; }
+    await importSharePackage(this);
   }
 
   askName(question, suggestion = '') {
@@ -124,15 +222,19 @@ export class Projects {
     this.reload(pick ? `Project "${pick}" loaded.` : 'No project open: saves go straight to the game.');
   }
 
-  async apply() {
+  async apply(preselect = null) {
     const { applied } = await source.projects();
-    const pick = await this.pick({
-      title: 'Apply a project to the game', ok: 'Next…',
-      hint: 'Copies the project\'s files into the game. Originals are backed up the first time a file is changed, so Restore originals can always undo it.',
-      option: applied?.name ? `Take "${applied.name}" out first: restore the files the chosen project leaves out to their pre-project versions` : null,
-    });
-    if (!pick) return;
-    const revertOthers = !!this.dialog.querySelector('#pd-revert')?.checked;
+    let pick = typeof preselect === 'string' && preselect.trim() ? preselect.trim() : null;
+    let revertOthers = !!pick && !!applied?.name;
+    if (!pick) {
+      pick = await this.pick({
+        title: 'Apply a project to the game', ok: 'Next…',
+        hint: 'Copies the project\'s files into the game. Originals are backed up the first time a file is changed, so Restore originals can always undo it.',
+        option: applied?.name ? `Take "${applied.name}" out first: restore the files the chosen project leaves out to their pre-project versions` : null,
+      });
+      if (!pick) return;
+      revertOthers = !!this.dialog.querySelector('#pd-revert')?.checked;
+    }
     // Never stop without a word: say why Apply did not go on.
     const stopped = why => { this.ctx.setStatus(`Apply stopped: ${why}`, true); this.ctx.toast(`Apply stopped: ${why}`, true); };
     const saving = this.ctx.finishSave();

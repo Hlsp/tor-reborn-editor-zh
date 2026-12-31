@@ -19,8 +19,12 @@ import * as areaGapPanels from './zh-cn-areas/gap-panels.js';
 import * as areaGapSave from './zh-cn-areas/gap-save.js';
 import * as areaGap2Cut from './zh-cn-areas/gap2-cut.js';
 import * as areaGap2Mods from './zh-cn-areas/gap2-mods.js';
+import * as areaModsUi from './zh-cn-areas/mods-ui.js';
+import * as areaDataUi from './zh-cn-areas/data-ui.js';
+import * as areaArtUi from './zh-cn-areas/art-ui.js';
 import * as areaGap2Misc from './zh-cn-areas/gap2-misc.js';
 import * as areaFixes from './zh-cn-areas/fixes.js';
+import * as areaWorkbench from './zh-cn-areas/workbench.js';
 
 export const zhCN = {
   // ---- page shell and static markup --------------------------------------
@@ -236,7 +240,7 @@ export const zhCN = {
   'No project: edit the game directly': '无项目：直接编辑游戏',
   'Save the project as:': '项目另存为：',
   'Name the new project:': '新项目名称：',
-  '(letters, digits, spaces and - _ ( ) \', up to 60)': '（字母、数字、空格以及 - _ ( ) \'，最多 60 个字符）',
+  '(letters, digits, spaces and - _ ( ) \', up to 60)': '（中文、字母、数字、空格以及 - _ ( ) \'，最多 60 个字符）',
   'Apply is waiting for the save in progress to finish…': '正在等待当前保存完成后再应用…',
   'Apply stopped: {why}': '应用已停止：{why}',
   'Preparing Apply preview': '正在准备应用预览',
@@ -2690,7 +2694,7 @@ export const zhPatterns = [
 
 // Area dictionaries from the full localization pass. Area patterns come first
 // so their specific matches win over the generic patterns above.
-for (const area of [areaEditors, areaSchema, areaPanels, areaCutscene, areaRules, areaMods, areaArt, areaMaps, areaSave, areaMisc, areaGapRules, areaGapPanels, areaGapSave, areaGap2Cut, areaGap2Mods, areaGap2Misc, areaFixes]) {
+for (const area of [areaWorkbench, areaEditors, areaSchema, areaPanels, areaCutscene, areaRules, areaMods, areaArt, areaMaps, areaSave, areaMisc, areaGapRules, areaGapPanels, areaGapSave, areaGap2Cut, areaGap2Mods, areaModsUi, areaDataUi, areaArtUi, areaGap2Misc, areaFixes]) {
   // Base entries are context-checked (e.g. Light/Dark as theme vs element); area
   // dictionaries only fill strings the base dictionary does not define yet.
   if (area.dict) for (const [key, value] of Object.entries(area.dict)) {

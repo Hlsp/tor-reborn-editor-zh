@@ -146,7 +146,7 @@ export function installVersus(aiLabels, applyProject, openMods, syncExpansion) {
     check.disabled = !project?.enabled || busy || size.disabled || squads.length !== 2 ||
       squads.some(s => s.loading || s.picks.length !== target());
     saveLater.disabled = check.disabled || project?.readOnly;
-    save.disabled = saveLater.disabled || !project?.runtime || (target() === 24 && !project.appliedExpanded);
+    save.disabled = saveLater.disabled || !project?.runtime || (target() > 12 && (!project.appliedExpanded || target() > (project.maxTeamSize ?? 24)));
     randomTeams.disabled = !project?.enabled || busy || squads.length !== 2 ||
       !setup?.themes?.length || squads.some(s => s.loading);
   };
@@ -160,7 +160,7 @@ export function installVersus(aiLabels, applyProject, openMods, syncExpansion) {
   function renderProject(data) {
     project = data;
     const installed = data.name === data.applied && data.runtime;
-    const expandedNeeded = target() === 24 && !data.appliedExpanded;
+    const expandedNeeded = target() > 12 && (!data.appliedExpanded || target() > (data.maxTeamSize ?? 24));
     const available = data.enabled && data.supported;
     mods.hidden = available;
     setupPanel.hidden = queueLink.hidden = !available;
@@ -337,7 +337,7 @@ export function installVersus(aiLabels, applyProject, openMods, syncExpansion) {
       if (data.enabled && data.supported && !data.expanded && !data.readOnly && !expansionOffered.has(data.name)) {
         expansionOffered.add(data.name);
         const updated = await requestExpandedBattles(data,
-          'Enable Expanded Battle Limit for 24 vs 24 fights and 30 vs 30 tournaments?\n\nChoose Cancel to use Versus with 3 vs 3, 6 vs 6, and 12 vs 12.');
+          'Enable Expanded Battle Limit for 24 vs 24 and 30 vs 30 fights and 30 vs 30 tournaments?\n\nChoose Cancel to use Versus with 3 vs 3, 6 vs 6, and 12 vs 12.');
         if (updated) {
           data = updated;
           syncExpansion?.(data);
@@ -348,7 +348,7 @@ export function installVersus(aiLabels, applyProject, openMods, syncExpansion) {
         squads.length = 0;
         host.replaceChildren();
       }
-      if (target() === 24 && !data.expanded) size.value = lastSize = '12';
+      if (target() > 12 && !data.expanded) size.value = lastSize = '12';
       renderProject(data);
       if (!data.enabled || !data.supported) return;
       void request('result').then(data => {
@@ -383,7 +383,7 @@ export function installVersus(aiLabels, applyProject, openMods, syncExpansion) {
     size.disabled = true;
     updateButtons();
     try {
-      if (target() === 24) {
+      if (target() > 12) {
         const data = await requestExpandedBattles();
         if (!data) {
           size.value = lastSize;
